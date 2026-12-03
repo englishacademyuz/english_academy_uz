@@ -32,7 +32,16 @@ function markSeen(key: string) {
  * (on the 1st for most) -- fireworks for the winner, the news for everyone else. Afterwards the
  * card on the home screen stays all month, and tapping it plays the celebration again.
  */
-export function ChampionSpotlight({ champions, studentKey }: { champions: MiniChampionMonth[]; studentKey: string }) {
+export function ChampionSpotlight({
+  champions,
+  studentKey,
+  showCard = true,
+}: {
+  champions: MiniChampionMonth[]
+  studentKey: string
+  /** Off on the home screen: there only the once-a-month celebration plays; the card lives on Reyting. */
+  showCard?: boolean
+}) {
   const latest = champions[0]
   const last = addMonths(tashkentMonth(), -1)
   const isFresh = !!latest && latest.year === last.year && latest.month === last.month
@@ -48,7 +57,7 @@ export function ChampionSpotlight({ champions, studentKey }: { champions: MiniCh
 
   return (
     <>
-      <ChampionCard month={latest} older={champions.slice(1)} onOpen={() => setOpen(true)} />
+      {showCard && <ChampionCard month={latest} older={champions.slice(1)} onOpen={() => setOpen(true)} />}
       {open && <ChampionCelebration month={latest} onClose={close} />}
     </>
   )

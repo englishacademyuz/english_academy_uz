@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
 import { miniApi } from '../api'
 import { BookIcon, HomeIcon, PlayIcon } from '../components/art'
-import { Card, DayBadge, Empty, ErrorState, LinkRow, Loading, Screen, Section } from '../components/kit'
+import { Card, DayBadge, Empty, ErrorState, LessonTabs, Loading, Screen, Section } from '../components/kit'
 import { ScheduleChanges, WeekStrip, addDays, nextLesson, sameDay } from '../components/schedule'
 import { firstName, weekdayDate, weekdayDayMonth } from '../format'
 import type { MiniLessons } from '../types'
@@ -36,6 +36,7 @@ export function LessonsPage() {
 
   return (
     <Screen title="Darslar" subtitle={group ? `${firstName(group.teacher)} ustoz · ${group.name}` : undefined}>
+      <LessonTabs />
       {group ? (
         <Card className="flex flex-col gap-3">
           <span className="text-[15px] font-extrabold">Dars kunlarim · soat {group.scheduleTime}</span>
@@ -89,8 +90,6 @@ export function LessonsPage() {
           </div>
         )}
       </Section>
-
-      {group && <LinkRow to="/student/homework">Barcha uy vazifalari</LinkRow>}
     </Screen>
   )
 }

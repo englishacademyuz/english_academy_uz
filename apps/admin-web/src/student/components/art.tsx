@@ -56,6 +56,22 @@ export const UserIcon = (p: IconProps) => (
   </Line>
 )
 
+export const BellIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z" />
+    <path d="M10 21h4" />
+  </Line>
+)
+
+/** Mashq: a game controller -- tests now, word and grammar games later. */
+export const GameIcon = (p: IconProps) => (
+  <Line {...p}>
+    <path d="M7 7h10a5 5 0 0 1 5 5v1a4 4 0 0 1-7 2.6L14 14h-4l-1 1.6A4 4 0 0 1 2 13v-1a5 5 0 0 1 5-5z" />
+    <path d="M7 10v4M5 12h4" />
+    <path d="M16 11h.01M18 13h.01" strokeWidth={3} />
+  </Line>
+)
+
 export const ClockIcon = (p: IconProps) => (
   <Line strokeWidth={2} {...p}>
     <circle cx="12" cy="12" r="9" />

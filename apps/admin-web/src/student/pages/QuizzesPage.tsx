@@ -21,12 +21,11 @@ function QuizStatus({ quiz }: { quiz: MiniQuiz }) {
 
 export function QuizzesPage() {
   const quizzes = useQuery({ queryKey: ['mini', 'quizzes'], queryFn: miniApi.quizzes })
-  const back = { to: '/student/diary', label: 'Kundalik' }
 
   if (quizzes.isLoading) return <Loading />
   if (quizzes.error || !quizzes.data) {
     return (
-      <Screen back={back} title="Testlar">
+      <Screen title="Mashq">
         <ErrorState error={quizzes.error} onRetry={() => quizzes.refetch()} />
       </Screen>
     )
@@ -36,8 +35,8 @@ export function QuizzesPage() {
   const past = quizzes.data.filter((q) => !(q.isOpen && !q.attempt?.completed))
 
   return (
-    <Screen back={back} title="Testlar" subtitle="Har bir testni faqat bir marta ishlash mumkin">
-      <Section title="Ochiq testlar">
+    <Screen title="Mashq" subtitle="Testlar va oʻyinlar bilan bilimingni mustahkamla">
+      <Section title="Testlar">
         {open.length === 0 ? (
           <Empty icon={<span className="text-4xl">🧠</span>} title="Hozircha ochiq test yoʻq" hint="Yangi test yuborilganda bot xabar beradi." />
         ) : (
@@ -60,6 +59,8 @@ export function QuizzesPage() {
         )}
       </Section>
 
+      <ComingSoon />
+
       {past.length > 0 && (
         <Section title="Oldingi testlar">
           {past.map((quiz) => (
@@ -79,5 +80,32 @@ export function QuizzesPage() {
         </Section>
       )}
     </Screen>
+  )
+}
+
+/** The practice kinds on the way -- shown now so the tab's shape doesn't change when they arrive. */
+const SOON = [
+  { icon: '🔤', title: 'Lugʻat', hint: 'Soʻz oʻyinlari', bg: 'bg-tg-sun-soft' },
+  { icon: '✍️', title: 'Grammatika', hint: 'Qoida testlari', bg: 'bg-tg-grape-soft' },
+  { icon: '📖', title: 'Reading', hint: 'Matn oʻqish', bg: 'bg-tg-leaf-soft' },
+  { icon: '🎧', title: 'Listening', hint: 'Tinglab tushunish', bg: 'bg-tg-blue-soft' },
+]
+
+function ComingSoon() {
+  return (
+    <Section title="Oʻyinlar">
+      <div className="grid grid-cols-2 gap-2.5">
+        {SOON.map((s) => (
+          <div key={s.title} className={`flex flex-col gap-1 rounded-[22px] p-4 ${s.bg}`}>
+            <span className="text-3xl" aria-hidden>
+              {s.icon}
+            </span>
+            <span className="font-tg-display text-lg font-semibold leading-tight">{s.title}</span>
+            <span className="text-[13px] font-bold text-tg-body">{s.hint}</span>
+            <span className="mt-1 self-start rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-tg-muted">Tez orada</span>
+          </div>
+        ))}
+      </div>
+    </Section>
   )
 }

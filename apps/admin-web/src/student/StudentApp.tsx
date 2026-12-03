@@ -3,7 +3,7 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'reac
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MiniApiError, chooseStudent, miniApi, whenAccountUnavailable } from './api'
 import { initData, webApp } from './telegram'
-import { BookIcon, CalendarIcon, HomeIcon, UserIcon } from './components/art'
+import { BookIcon, GameIcon, HomeIcon, TrophyIcon, UserIcon } from './components/art'
 import { Loading } from './components/kit'
 import { HomePage } from './pages/HomePage'
 import { LessonsPage } from './pages/LessonsPage'
@@ -17,17 +17,22 @@ import { QuizPage } from './pages/QuizPage'
 import { ChatPage } from './pages/ChatPage'
 import { NewsDetailPage, NewsPage } from './pages/NewsPage'
 import { AccountPickerPage } from './pages/AccountPickerPage'
+import { RatingPage } from './pages/RatingPage'
+import { InboxPage } from './pages/InboxPage'
 import './student.css'
 
 const NAV = [
-  { to: '/student', label: 'Bosh sahifa', icon: HomeIcon, end: true },
-  { to: '/student/lessons', label: 'Darslar', icon: BookIcon },
-  { to: '/student/diary', label: 'Kundalik', icon: CalendarIcon },
+  { to: '/student', label: 'Asosiy', icon: HomeIcon, end: true },
+  // Darslar holds three screens, switched from its top: lessons, homework, diary.
+  { to: '/student/lessons', label: 'Darslar', icon: BookIcon, also: ['/student/homework', '/student/diary'] },
+  // Tests now; vocabulary, grammar, reading and listening games join them here.
+  { to: '/student/quizzes', label: 'Mashq', icon: GameIcon },
+  { to: '/student/rating', label: 'Reyting', icon: TrophyIcon },
   { to: '/student/profile', label: 'Men', icon: UserIcon },
 ]
 
 // Screens reached from another screen (not from the bottom bar) get Telegram's own back button.
-const TOP_LEVEL = new Set(NAV.map((n) => n.to))
+const TOP_LEVEL = new Set(NAV.flatMap((n) => [n.to, ...(n.also ?? [])]))
 
 const CREAM = '#FFF8EE'
 
@@ -92,19 +97,23 @@ function BottomNav() {
   if (/^\/student\/chat\/?$/.test(pathname)) return null
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-tg-line bg-white pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
-      <div className="mx-auto grid max-w-lg grid-cols-4 px-1.5">
-        {NAV.map(({ to, label, icon: Icon, end }) => (
+      <div className="mx-auto grid max-w-lg grid-cols-5 px-1">
+        {NAV.map(({ to, label, icon: Icon, end, also }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 text-xs font-extrabold ${isActive ? 'text-tg-blue' : 'text-tg-muted'}`
+              `flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+                isActive || also?.some((p) => pathname.startsWith(p)) ? 'text-tg-blue' : 'text-tg-muted'
+              }`
             }
           >
             {({ isActive }) => (
               <>
-                <span className={`flex rounded-2xl px-4 py-1.5 ${isActive ? 'bg-tg-blue text-white' : ''}`}>
+                <span
+                  className={`flex rounded-2xl px-3 py-1.5 ${isActive || also?.some((p) => pathname.startsWith(p)) ? 'bg-tg-blue text-white' : ''}`}
+                >
                   <Icon size={24} />
                 </span>
                 {label}
@@ -194,6 +203,8 @@ export function StudentApp() {
         <Route path="progress" element={<Navigate to="/student/diary" replace />} />
         <Route path="attendance" element={<Navigate to="/student/diary" replace />} />
         <Route path="profile" element={<ProfilePage />} />
+        <Route path="rating" element={<RatingPage />} />
+        <Route path="inbox" element={<InboxPage />} />
         <Route path="quizzes" element={<QuizzesPage />} />
         <Route path="quizzes/:id" element={<QuizPage />} />
         <Route path="chat" element={<ChatPage />} />

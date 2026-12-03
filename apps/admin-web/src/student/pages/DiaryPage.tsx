@@ -6,7 +6,7 @@ import { dayKeyOf } from '../../lib/schedule'
 import { toDateInputValue } from '../../lib/format'
 import { miniApi } from '../api'
 import { GradeFace } from '../components/art'
-import { DayBadge, Empty, ErrorState, LinkRow, Loading, Screen } from '../components/kit'
+import { DayBadge, Empty, ErrorState, LessonTabs, Loading, Screen } from '../components/kit'
 import { addDays, lessonOn, weekStart } from '../components/schedule'
 import {
   ATTENDANCE,
@@ -59,6 +59,7 @@ export function DiaryPage() {
 
   return (
     <Screen title="Kundalik" subtitle="Baholar va darsga kelish">
+      <LessonTabs />
       <div className="grid grid-cols-3 gap-1 rounded-[18px] bg-tg-sand p-[5px]" role="tablist">
         {TABS.map(([key, label]) => (
           <button
@@ -99,8 +100,6 @@ export function DiaryPage() {
           }}
         />
       )}
-
-      <LinkRow to="/student/quizzes">Testlar</LinkRow>
     </Screen>
   )
 }

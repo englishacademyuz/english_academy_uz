@@ -5,7 +5,7 @@ import { miniApi } from '../api'
 import { HomeworkTile } from '../components/art'
 import { DeadlineChip } from '../components/Deadline'
 import { homeworkPreviewText } from '../components/HomeworkImages'
-import { DayBadge, Empty, ErrorState, Loading, Screen, Section } from '../components/kit'
+import { DayBadge, Empty, ErrorState, LessonTabs, Loading, Screen, Section } from '../components/kit'
 import { deadlineLabel, homeworkDeadline, timeLeft, urgencyOf, useNow } from '../deadline'
 import { doneTasks, submissionContents, tasksProgress, weekdayDate } from '../format'
 import { richTextToPlain } from '../../lib/richText'
@@ -53,12 +53,12 @@ function ImagesChip({ count }: { count: number }) {
 export function HomeworkPage() {
   const homework = useQuery({ queryKey: ['mini', 'homework'], queryFn: miniApi.homework })
   const now = useNow()
-  const back = { to: '/student/lessons', label: 'Darslar' }
 
   if (homework.isLoading) return <Loading />
   if (homework.error || !homework.data) {
     return (
-      <Screen back={back} title="Uyga vazifalar">
+      <Screen title="Uyga vazifalar">
+        <LessonTabs />
         <ErrorState error={homework.error} onRetry={() => homework.refetch()} />
       </Screen>
     )
@@ -71,10 +71,10 @@ export function HomeworkPage() {
   const hurry = !!latest && !handedIn(latest) && (urgency === 'soon' || urgency === 'hot')
   return (
     <Screen
-      back={back}
       title="Uyga vazifalar"
       subtitle={latest?.submissionEnabled ? "Vazifani suratga olib, shu yerdan topshiring" : "Ustoz darsda tekshiradi, baho Kundalikda chiqadi"}
     >
+      <LessonTabs />
       {!latest ? (
         <Empty icon={<span className="text-4xl">🎉</span>} title="Hozircha uyga vazifa berilmagan" />
       ) : (

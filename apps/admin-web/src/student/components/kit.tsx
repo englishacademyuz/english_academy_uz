@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
 import { MiniApiError } from '../api'
 
@@ -41,6 +41,35 @@ export function Screen({
       )}
       {children}
     </div>
+  )
+}
+
+const LESSON_TABS = [
+  { to: '/student/lessons', label: 'Darslar' },
+  { to: '/student/homework', label: 'Vazifalar' },
+  { to: '/student/diary', label: 'Kundalik' },
+]
+
+/** The Darslar tab's three screens -- lessons, homework, diary -- switched from the top. */
+export function LessonTabs() {
+  return (
+    <nav className="grid grid-cols-3 gap-1 rounded-[18px] bg-tg-sand p-[5px]">
+      {LESSON_TABS.map(({ to, label }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end
+          replace
+          className={({ isActive }) =>
+            `flex min-h-11 items-center justify-center rounded-[14px] text-base font-extrabold ${
+              isActive ? 'bg-white text-tg-ink shadow-[0_2px_0_#E2D6C0]' : 'text-tg-muted'
+            }`
+          }
+        >
+          {label}
+        </NavLink>
+      ))}
+    </nav>
   )
 }
 

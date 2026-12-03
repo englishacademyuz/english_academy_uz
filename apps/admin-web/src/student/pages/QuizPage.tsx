@@ -96,7 +96,7 @@ export function QuizPage() {
 
   if (state?.kind === 'completed') return <QuizReview review={state.review} />
 
-  const back = { to: '/student/quizzes', label: 'Testlar' }
+  const back = { to: '/student/quizzes', label: 'Mashq' }
   if (quizzes.isLoading) return <Loading />
   if (quizzes.error) {
     return (
