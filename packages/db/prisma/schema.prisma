@@ -113,6 +113,7 @@ enum PointActivityType {
   ASSESSMENT
   ATTENDANCE
   OTHER
+  SMART
 }
 
 // What an announcement is about -- each kind has its own look in the Mini App and the bot.
@@ -178,6 +179,7 @@ model Student {
   pointTransactions   PointTransaction[]
   monthlyChampions    MonthlyChampion[]
   conversation        Conversation?
+  smartPlays          SmartPlay[]
 
   @@index([familyId])
   @@map("students")
@@ -337,6 +339,7 @@ model Group {
   reschedules       LessonReschedule[]
   homeworkImages    HomeworkImage[]
   announcements     AnnouncementGroup[]
+  smartGames        SmartGame[]
 
   @@map("groups")
 }
@@ -684,6 +687,10 @@ model PointTransaction {
   quizAttemptId String?      @unique
   quizAttempt   QuizAttempt? @relation(fields: [quizAttemptId], references: [id])
 
+  // Set only when this row is the points a finished SMART game play earned.
+  smartPlayId String?    @unique
+  smartPlay   SmartPlay? @relation(fields: [smartPlayId], references: [id])
+
   @@index([studentId])
   @@index([groupId])
   @@map("point_transactions")
@@ -696,15 +703,15 @@ model PointTransaction {
 // away. Points themselves are never reset -- each month's table is just a
 // date-ranged sum over the ledger.
 model MonthlyChampion {
-  id        String   @id @default(cuid())
-  groupId   String
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  studentId String
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  year      Int
-  month     Int
-  points    Float
-  createdAt DateTime @default(now())
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  year        Int
+  month       Int
+  points      Float
+  createdAt   DateTime  @default(now())
   // When the group's chats were told in Telegram -- null until then. Set
   // before sending, so a month is announced once even across restarts.
   announcedAt DateTime?
@@ -927,4 +934,122 @@ model AnnouncementMessage {
   @@id([chatId, messageId])
   @@index([announcementId])
   @@map("announcement_messages")
+}
+
+// --- SMART: Kahoot-style games -------------------------------------------------------------
+// See docs/adr/0008-smart-games-own-tables.md. A teacher builds a game for one group and sends
+// it; each student plays it once, on whatever phone the family has, any time before the
+// deadline. Faster right answers score more, and the play's points join the points ledger.
+
+enum SmartGameKind {
+  // Built from a word list ("apple - olma"): each word becomes a question, the other words its wrong answers.
+  VOCABULARY
+  // Written questions with options, like a test.
+  TEST
+}
+
+enum SmartGameStatus {
+  DRAFT
+  SENT
+}
+
+model SmartGame {
+  id                 String          @id @default(cuid())
+  groupId            String
+  group              Group           @relation(fields: [groupId], references: [id])
+  title              String
+  kind               SmartGameKind
+  // Points for a perfect play (every answer right, at once); others earn their share.
+  maxPoints          Int
+  secondsPerQuestion Int
+  status             SmartGameStatus @default(DRAFT)
+  // VOCABULARY: the teacher's word pairs, [{ word, translation }] -- kept so a draft can be
+  // edited as the list it was written as. The questions are generated from them on save.
+  words              Json?
+  sentAt             DateTime?
+  deadline           DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  questions SmartQuestion[]
+  plays     SmartPlay[]
+
+  @@index([groupId])
+  @@map("smart_games")
+}
+
+model SmartQuestion {
+  id       String    @id @default(cuid())
+  gameId   String
+  game     SmartGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  position Int
+  text     String
+
+  options SmartOption[]
+  answers SmartAnswer[]
+
+  @@unique([gameId, position])
+  @@map("smart_questions")
+}
+
+model SmartOption {
+  id         String        @id @default(cuid())
+  questionId String
+  question   SmartQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  position   Int
+  text       String
+  isCorrect  Boolean
+
+  answers SmartAnswer[]
+
+  @@unique([questionId, position])
+  @@map("smart_options")
+}
+
+// One per (game, student) -- the single play. The server keeps the clock: it notes when each
+// question was shown, so the speed score can't be faked from the phone.
+model SmartPlay {
+  id             String    @id @default(cuid())
+  gameId         String
+  game           SmartGame @relation(fields: [gameId], references: [id])
+  studentId      String
+  student        Student   @relation(fields: [studentId], references: [id])
+  // This student's question order (question ids), shuffled when the play starts.
+  questionOrder  String[]
+  // The question on screen now and when it was shown; null between questions.
+  currentId      String?
+  currentShownAt DateTime?
+  startedAt      DateTime  @default(now())
+  // Set together when the play is scored (every question answered, or the deadline passed).
+  completedAt    DateTime?
+  score          Int?
+  correctCount   Int?
+  bestStreak     Int?
+  points         Float?
+
+  answers          SmartAnswer[]
+  pointTransaction PointTransaction?
+
+  @@unique([gameId, studentId])
+  @@index([studentId])
+  @@map("smart_plays")
+}
+
+model SmartAnswer {
+  id         String        @id @default(cuid())
+  playId     String
+  play       SmartPlay     @relation(fields: [playId], references: [id], onDelete: Cascade)
+  questionId String
+  question   SmartQuestion @relation(fields: [questionId], references: [id])
+  // Null when the time ran out before an answer came.
+  optionId   String?
+  option     SmartOption?  @relation(fields: [optionId], references: [id])
+  isCorrect  Boolean
+  // 0 for a wrong or missed answer; 500-1000 for a right one, plus any streak bonus.
+  score      Int
+  shownAt    DateTime
+  answeredAt DateTime
+
+  @@unique([playId, questionId])
+  @@map("smart_answers")
 }

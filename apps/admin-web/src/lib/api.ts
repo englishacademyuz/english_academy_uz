@@ -35,6 +35,9 @@ import type {
   QuizDetail,
   QuizInput,
   QuizSummary,
+  SmartGameDetail,
+  SmartGameInput,
+  SmartGameSummary,
   Student,
   StudentFamily,
   StudentListItem,
@@ -308,6 +311,18 @@ export const quizzes = {
   send: (id: string, deadline: string) =>
     post<{ id: string; notifiedChats: number }>(`/quizzes/${id}/send`, { deadline }),
   close: (id: string) => post<QuizDetail>(`/quizzes/${id}/close`),
+}
+
+/** SMART games: built by the teacher for one group, played once by each student in the Mini App. */
+export const smartGames = {
+  listForGroup: (groupId: string) => get<SmartGameSummary[]>(`/groups/${groupId}/smart-games`),
+  get: (id: string) => get<SmartGameDetail>(`/smart-games/${id}`),
+  create: (groupId: string, input: SmartGameInput) => post<SmartGameDetail>(`/groups/${groupId}/smart-games`, input),
+  update: (id: string, input: SmartGameInput) => put<SmartGameDetail>(`/smart-games/${id}`, input),
+  remove: (id: string) => del<{ ok: true }>(`/smart-games/${id}`),
+  send: (id: string, deadline: string) =>
+    post<{ id: string; notifiedChats: number }>(`/smart-games/${id}/send`, { deadline }),
+  close: (id: string) => post<SmartGameDetail>(`/smart-games/${id}/close`),
 }
 
 /** Object URLs of homework photos, voice notes and videos already fetched this session, by path -- they never change. */

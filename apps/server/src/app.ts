@@ -18,6 +18,7 @@ import { paymentRoutes, type PaymentReminderNotifier } from './routes/payments'
 import { absenceRoutes, type AbsenceNotifier } from './routes/absences'
 import { pointRoutes } from './routes/points'
 import { quizRoutes, type QuizNotifier } from './routes/quizzes'
+import { smartGameRoutes, type SmartNotifier } from './routes/smartGames'
 import { miniAppRoutes } from './routes/miniApp'
 import { conversationRoutes, type ChatNotifier } from './routes/conversations'
 import { scheduleRoutes, type LessonChangeNotifier } from './routes/schedule'
@@ -29,6 +30,8 @@ import type { HomeworkFileStore } from './telegram/fileStore'
 export type BuildAppOptions = {
   /** Announces sent quizzes in Telegram; omitted (no bot) means sending just opens the quiz. */
   quizNotifier?: QuizNotifier
+  /** Announces sent SMART games in Telegram; omitted (no bot) means sending just opens the game. */
+  smartNotifier?: SmartNotifier
   /** Tells a group's Telegram chats a lesson moved; omitted (no bot) means changes are saved silently. */
   lessonChangeNotifier?: LessonChangeNotifier
   /** Reminds a student's Telegram chats about a payment; omitted (no bot) means the button sends nothing. */
@@ -75,6 +78,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(absenceRoutes, { notifier: options.absenceNotifier })
   await app.register(pointRoutes)
   await app.register(quizRoutes, { notifier: options.quizNotifier })
+  await app.register(smartGameRoutes, { notifier: options.smartNotifier })
   await app.register(scheduleRoutes, { notifier: options.lessonChangeNotifier })
   await app.register(conversationRoutes, { notifier: options.chatNotifier })
   await app.register(homeworkSubmissionRoutes, {

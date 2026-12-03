@@ -2,6 +2,7 @@ import { Api } from 'grammy'
 import {
   claimChampionAnnouncement,
   finalizeExpiredAttempts,
+  finalizeExpiredSmartPlays,
   groupRecipients,
   pendingChampionAnnouncements,
   settleLastMonthChampions,
@@ -17,6 +18,7 @@ import {
   announceLessonChange,
   announcePaymentReminder,
   announceQuiz,
+  announceSmartGame,
   announceStaffMessage,
   createBot,
   retractAnnouncement,
@@ -36,6 +38,7 @@ const bot = config.telegramBotToken
 
 const app = await buildApp({
   quizNotifier: bot ? (recipients, quiz) => announceQuiz(bot, config.miniAppUrl, recipients, quiz) : undefined,
+  smartNotifier: bot ? (recipients, game) => announceSmartGame(bot, config.miniAppUrl, recipients, game) : undefined,
   lessonChangeNotifier: bot
     ? (recipients, change) => announceLessonChange(bot, config.miniAppUrl, recipients, change)
     : undefined,
@@ -78,6 +81,7 @@ if (bot) {
 const QUIZ_SWEEP_MS = 60_000
 setInterval(() => {
   finalizeExpiredAttempts().catch((err) => app.log.error({ err }, 'Quiz deadline sweep failed'))
+  finalizeExpiredSmartPlays().catch((err) => app.log.error({ err }, 'SMART deadline sweep failed'))
 }, QUIZ_SWEEP_MS)
 
 // Writes each group's champion for the month that just ended, soon after midnight on the 1st

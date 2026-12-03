@@ -276,3 +276,63 @@ export type MiniChat = {
   teacher: { name: string; phone: string | null } | null
   messages: MiniChatMessage[]
 }
+
+// --- SMART games ---------------------------------------------------------------------------
+
+export type SmartKind = 'VOCABULARY' | 'TEST'
+
+/** One game in the Mashq list, with how the student's own play went. */
+export type MiniSmartGame = {
+  id: string
+  title: string
+  kind: SmartKind
+  deadline: string | null
+  isOpen: boolean
+  questionCount: number
+  secondsPerQuestion: number
+  maxPoints: number
+  play: { completed: boolean; score: number | null; points: number | null; correctCount: number | null } | null
+}
+
+export type SmartBoardRow = { name: string; score: number; place: number; isMe: boolean }
+
+export type SmartPlayResult = {
+  title: string
+  score: number
+  maxScore: number
+  correctCount: number
+  total: number
+  bestStreak: number
+  points: number
+  maxPoints: number
+  place: number | null
+  playedCount: number
+  board: SmartBoardRow[]
+  /** Every question with its right answer -- only once the game has closed. */
+  review: Array<{ text: string; chosen: string | null; correct: string; isCorrect: boolean }> | null
+}
+
+export type SmartPlayState =
+  | {
+      kind: 'question'
+      playId: string
+      title: string
+      gameKind: SmartKind
+      index: number
+      total: number
+      secondsPerQuestion: number
+      remainingMs: number
+      score: number
+      streak: number
+      question: { id: string; text: string; options: Array<{ id: string; text: string }> }
+    }
+  | { kind: 'finished'; result: SmartPlayResult }
+
+export type SmartAnswerResult = {
+  isCorrect: boolean
+  correctOptionId: string
+  gained: number
+  streak: number
+  score: number
+  finished: boolean
+}

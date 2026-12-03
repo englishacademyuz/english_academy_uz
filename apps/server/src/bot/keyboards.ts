@@ -57,6 +57,10 @@ export function quizStartKeyboard(miniAppUrl: string, quizId: string) {
   return new InlineKeyboard().webApp('▶️ Boshlash', `${miniAppUrl}/quizzes/${quizId}`)
 }
 
+export function smartStartKeyboard(miniAppUrl: string, gameId: string) {
+  return new InlineKeyboard().webApp('🎮 Oʻynash', `${miniAppUrl}/smart/${gameId}`)
+}
+
 export function openMiniAppKeyboard(miniAppUrl: string) {
   return new InlineKeyboard().webApp('📚 Ilovani ochish', `${miniAppUrl}/lessons`)
 }

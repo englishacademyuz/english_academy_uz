@@ -23,6 +23,7 @@ import {
 } from '@tashkurgan/domain'
 import { ConflictError, NotFoundError } from '@tashkurgan/shared'
 import type { QuizAnnouncement } from '../routes/quizzes'
+import type { SmartAnnouncement } from '../routes/smartGames'
 import type { PaymentReminderAnnouncement } from '../routes/payments'
 import type { AbsenceAnnouncement } from '../routes/absences'
 import type { LessonChangeAnnouncement } from '../routes/schedule'
@@ -43,6 +44,7 @@ import {
   openHomeworkKeyboard,
   openMiniAppKeyboard,
   quizStartKeyboard,
+  smartStartKeyboard,
 } from './keyboards'
 import * as fmt from './format'
 
@@ -423,6 +425,25 @@ export async function announceQuiz(
       })
     } catch (err) {
       console.error(`Quiz announcement to chat ${chatId} failed:`, err)
+    }
+  }
+}
+
+/** Sends "a new SMART game" with a Play button to every chat of the group; one failed chat doesn't stop the rest. */
+export async function announceSmartGame(
+  bot: Bot<BotContext>,
+  miniAppUrl: string,
+  recipients: Recipient[],
+  game: SmartAnnouncement,
+) {
+  for (const { chatId, studentNames } of recipients) {
+    try {
+      await bot.api.sendMessage(chatId, fmt.formatSmartAnnouncement({ ...game, studentNames }), {
+        parse_mode: 'HTML',
+        ...(miniAppUrl ? { reply_markup: smartStartKeyboard(miniAppUrl, game.gameId) } : {}),
+      })
+    } catch (err) {
+      console.error(`SMART announcement to chat ${chatId} failed:`, err)
     }
   }
 }

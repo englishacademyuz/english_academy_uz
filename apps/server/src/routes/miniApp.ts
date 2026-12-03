@@ -6,6 +6,10 @@ import {
   addHomeworkVideo,
   addHomeworkVoice,
   answerQuizQuestion,
+  answerSmartQuestion,
+  listSmartGamesForStudent,
+  playSmartGame,
+  smartPlayState,
   assertCanAddHomeworkFile,
   botHomeworkTarget,
   HOMEWORK_WITH_IMAGES,
@@ -61,6 +65,8 @@ const pageQuery = z.object({ page: z.coerce.number().int().min(0).default(0) })
 const progressQuery = z.object({ kind: z.enum(['today', 'week', 'month']).default('month') })
 const monthQuery = z.object({ year: z.coerce.number().int(), month: z.coerce.number().int().min(1).max(12) })
 const answerBody = z.object({ optionId: z.string() })
+/** `optionId` null: the timer ran out on the phone before a tap. */
+const smartAnswerBody = z.object({ questionId: z.string(), optionId: z.string().nullable() })
 const chatMessageBody = z.object({ text: z.string() })
 /** A phone photo the app has shrunk is well under 1 MB; this leaves room for an unshrunk one. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -689,6 +695,25 @@ export const miniAppRoutes: FastifyPluginAsync<{ fileStore?: HomeworkFileStore }
     const { id } = idParams.parse(request.params)
     const { optionId } = answerBody.parse(request.body)
     return answerQuizQuestion(id, optionId, me(request).id)
+  })
+
+  // SMART games: start or pick up the one play, take answers (timed here, not on the phone), move on.
+  app.get('/student/smart-games', async (request) => listSmartGamesForStudent(me(request).id))
+
+  app.post('/student/smart-games/:id/play', async (request) => {
+    const { id } = idParams.parse(request.params)
+    return playSmartGame(id, me(request).id)
+  })
+
+  app.post('/student/smart-plays/:id/next', async (request) => {
+    const { id } = idParams.parse(request.params)
+    return smartPlayState(id, me(request).id)
+  })
+
+  app.post('/student/smart-plays/:id/answer', async (request) => {
+    const { id } = idParams.parse(request.params)
+    const { questionId, optionId } = smartAnswerBody.parse(request.body)
+    return answerSmartQuestion(id, questionId, optionId, me(request).id)
   })
 
   // Oʻqituvchi bilan muloqot: the family's thread with the teacher. Opening it marks the teacher's answers seen.

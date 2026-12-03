@@ -7,7 +7,7 @@ export type AssessmentCategoryCadence = 'DAILY' | 'WEEKLY' | 'MONTHLY'
 export type LessonMaterialType = 'PDF' | 'DOCUMENT' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'LINK' | 'TEXT'
 export type EnrollmentEndReason = 'GROUP_CHANGE' | 'STUDENT_LEFT' | 'COMPLETED' | 'OTHER'
 export type PaymentStatus = 'DEBT' | 'PARTIAL' | 'PAID'
-export type PointActivityType = 'HOMEWORK' | 'PARTICIPATION' | 'QUIZ' | 'ASSESSMENT' | 'ATTENDANCE' | 'OTHER'
+export type PointActivityType = 'HOMEWORK' | 'PARTICIPATION' | 'QUIZ' | 'ASSESSMENT' | 'ATTENDANCE' | 'OTHER' | 'SMART'
 
 export type Actor = {
   userId: string
@@ -460,4 +460,46 @@ export type Accounting = {
   /** Biggest shortfall first. */
   groups: AccountingGroup[]
   lines: AccountingLine[]
+}
+
+// --- SMART games ---------------------------------------------------------------------------
+
+export type SmartGameKind = 'VOCABULARY' | 'TEST'
+export type SmartWord = { word: string; translation: string }
+
+export type SmartGameInput = {
+  title: string
+  maxPoints: number
+  secondsPerQuestion: number
+} & ({ kind: 'VOCABULARY'; words: SmartWord[] } | { kind: 'TEST'; questions: QuizQuestionInput[] })
+
+export type SmartGameSummary = {
+  id: string
+  title: string
+  kind: SmartGameKind
+  maxPoints: number
+  secondsPerQuestion: number
+  status: QuizStatus
+  sentAt: string | null
+  deadline: string | null
+  isOpen: boolean
+  questionCount: number
+  playedCount: number
+}
+
+export type SmartResultRow = {
+  student: { id: string; firstName: string; lastName: string }
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
+  answeredCount: number
+  correctCount: number | null
+  score: number | null
+  points: number | null
+  place: number | null
+}
+
+export type SmartGameDetail = Omit<SmartGameSummary, 'questionCount' | 'playedCount'> & {
+  groupId: string
+  words: SmartWord[] | null
+  questions: QuizDetail['questions']
+  results: SmartResultRow[]
 }

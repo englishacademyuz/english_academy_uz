@@ -15,6 +15,9 @@ import type {
   MiniQuiz,
   MiniSubmission,
   MiniYearMonth,
+  MiniSmartGame,
+  SmartAnswerResult,
+  SmartPlayState,
 } from './types'
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
@@ -173,5 +176,16 @@ export const miniApi = {
     request<AttemptState>(`/student/quiz-attempts/${attemptId}/answer`, {
       method: 'POST',
       body: JSON.stringify({ optionId }),
+    }),
+  smartGames: () => request<MiniSmartGame[]>('/student/smart-games'),
+  /** Starts the one play, or picks it up where it was left. */
+  playSmart: (gameId: string) => request<SmartPlayState>(`/student/smart-games/${gameId}/play`, { method: 'POST' }),
+  /** The next question (its clock starts now), or the result. */
+  nextSmart: (playId: string) => request<SmartPlayState>(`/student/smart-plays/${playId}/next`, { method: 'POST' }),
+  /** `optionId` null: the time ran out before a tap. */
+  answerSmart: (playId: string, questionId: string, optionId: string | null) =>
+    request<SmartAnswerResult>(`/student/smart-plays/${playId}/answer`, {
+      method: 'POST',
+      body: JSON.stringify({ questionId, optionId }),
     }),
 }

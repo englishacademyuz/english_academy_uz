@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { miniApi } from '../api'
 import { DayBadge, Empty, ErrorState, Loading, Screen, Section } from '../components/kit'
 import { formatDateTime } from '../format'
-import type { MiniQuiz } from '../types'
+import type { MiniQuiz, MiniSmartGame } from '../types'
 
 function QuizStatus({ quiz }: { quiz: MiniQuiz }) {
   const pill = 'rounded-full px-2.5 py-0.5 text-[13px] font-extrabold'
@@ -36,6 +36,8 @@ export function QuizzesPage() {
 
   return (
     <Screen title="Mashq" subtitle="Testlar va oʻyinlar bilan bilimingni mustahkamla">
+      <SmartSection />
+
       <Section title="Testlar">
         {open.length === 0 ? (
           <Empty icon={<span className="text-4xl">🧠</span>} title="Hozircha ochiq test yoʻq" hint="Yangi test yuborilganda bot xabar beradi." />
@@ -59,8 +61,6 @@ export function QuizzesPage() {
         )}
       </Section>
 
-      <ComingSoon />
-
       {past.length > 0 && (
         <Section title="Oldingi testlar">
           {past.map((quiz) => (
@@ -83,14 +83,44 @@ export function QuizzesPage() {
   )
 }
 
+/** A game's state for this student, as a small pill. */
+function SmartStatus({ game }: { game: MiniSmartGame }) {
+  const pill = 'rounded-full px-2.5 py-0.5 text-[13px] font-extrabold'
+  if (game.play?.completed) {
+    return (
+      <span className={`${pill} bg-tg-leaf-soft text-tg-leaf-dark`}>
+        {game.play.correctCount}/{game.questionCount} · +{game.play.points} ball
+      </span>
+    )
+  }
+  if (game.isOpen) {
+    return game.play ? (
+      <span className={`${pill} bg-tg-blue-soft text-tg-blue-dark`}>Davom ettiring</span>
+    ) : (
+      <span className={`${pill} bg-tg-sun text-tg-ink`}>Yangi!</span>
+    )
+  }
+  return <span className={`${pill} bg-tg-sand text-tg-muted`}>Oʻtkazib yuborilgan</span>
+}
+
 /**
- * Kaggle: the home of the learning games (each with its own name -- vocabulary, reading,
- * listening and more). One card for now, so the tab's shape doesn't change when they arrive.
+ * SMART: the teacher's Kahoot-style games. The big card invites to the newest game not played
+ * yet; every game is listed under it with how it went.
  */
-function ComingSoon() {
+function SmartSection() {
+  const games = useQuery({ queryKey: ['mini', 'smart-games'], queryFn: miniApi.smartGames })
+  const list = games.data ?? []
+  const waiting = list.find((g) => g.isOpen && !g.play?.completed)
+
   return (
-    <Section title="Oʻyinlar">
-      <div className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-grape via-tg-grape-2 to-tg-blue p-5 text-white">
+    <Section title="SMART oʻyinlar">
+      <Link
+        to={waiting ? `/student/smart/${waiting.id}` : '#'}
+        onClick={(e) => {
+          if (!waiting) e.preventDefault()
+        }}
+        className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-grape via-tg-grape-2 to-tg-blue p-5 text-white active:scale-[0.99]"
+      >
         {/* Soft sun-coloured bubbles behind, for a playful look. */}
         <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-tg-sun/30" aria-hidden />
         <span className="absolute -bottom-10 right-16 h-20 w-20 rounded-full bg-white/15" aria-hidden />
@@ -98,11 +128,38 @@ function ComingSoon() {
           🎮
         </span>
         <span className="relative flex min-w-0 grow flex-col items-start gap-1">
-          <span className="font-tg-display text-[28px] font-bold leading-none">Kaggle</span>
-          <span className="text-sm font-bold text-tg-grape-soft">Oʻyin orqali oʻrgan</span>
-          <span className="mt-1.5 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">Tez orada</span>
+          <span className="font-tg-display text-[28px] font-bold leading-none">SMART</span>
+          {waiting ? (
+            <>
+              <span className="line-clamp-1 text-[15px] font-extrabold">{waiting.title}</span>
+              <span className="mt-1 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">
+                {waiting.play ? 'Davom ettirish ▶' : 'Oʻynash ▶'}
+              </span>
+            </>
+          ) : (
+            <span className="text-sm font-bold text-tg-grape-soft">
+              {games.isLoading ? 'Yuklanmoqda…' : 'Ustoz yangi oʻyin yuborganda shu yerda chiqadi'}
+            </span>
+          )}
         </span>
-      </div>
+      </Link>
+
+      {list.map((game) => (
+        <Link
+          key={game.id}
+          to={`/student/smart/${game.id}`}
+          className="flex items-center gap-3 rounded-[22px] border-2 border-tg-line bg-white p-3.5 active:scale-[0.99]"
+        >
+          <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-2xl bg-tg-grape-soft text-2xl" aria-hidden>
+            {game.kind === 'VOCABULARY' ? '🔤' : '🧠'}
+          </span>
+          <div className="flex min-w-0 grow flex-col items-start gap-1.5">
+            <span className="w-full truncate text-base font-extrabold">{game.title}</span>
+            <SmartStatus game={game} />
+          </div>
+          <ChevronRight className="h-5 w-5 shrink-0 text-tg-faint" strokeWidth={2.5} />
+        </Link>
+      ))}
     </Section>
   )
 }

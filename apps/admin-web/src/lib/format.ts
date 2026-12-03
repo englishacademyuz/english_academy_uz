@@ -188,6 +188,7 @@ export const pointActivityTypeLabel: Record<string, string> = {
   ASSESSMENT: 'Baholash',
   ATTENDANCE: 'Davomat',
   OTHER: 'Boshqa',
+  SMART: 'SMART oʻyin',
 }
 
 const UZ_MONTHS_SHORT = [

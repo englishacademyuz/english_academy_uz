@@ -62,6 +62,25 @@ export function formatQuizAnnouncement(quiz: {
   ].join('\n')
 }
 
+export function formatSmartAnnouncement(game: {
+  title: string
+  kind: 'VOCABULARY' | 'TEST'
+  questionCount: number
+  maxPoints: number
+  deadline: Date
+  studentNames: string[]
+}): string {
+  return [
+    `🎮 <b>Yangi SMART oʻyini: ${escapeHtml(game.title)}</b>`,
+    forStudents(game.studentNames),
+    '',
+    `${game.kind === 'VOCABULARY' ? 'Soʻz oʻyini' : 'Test oʻyini'} · ${game.questionCount} ta savol · ${game.maxPoints} ball`,
+    `Muddat: ${formatDeadline(game.deadline)} gacha`,
+    '',
+    'Telefon qoʻlingizga tekkanda oʻynang — tez va toʻgʻri javob koʻproq ball beradi!',
+  ].join('\n')
+}
+
 export function formatMenu(studentName: string): string {
   return `👋 Xush kelibsiz!
 Siz <b>${escapeHtml(studentName)}</b> maʼlumotlarini koʻryapsiz.
