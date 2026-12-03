@@ -83,28 +83,25 @@ export function QuizzesPage() {
   )
 }
 
-/** The practice kinds on the way -- shown now so the tab's shape doesn't change when they arrive. */
-const SOON = [
-  { icon: '🔤', title: 'Lugʻat', hint: 'Soʻz oʻyinlari', bg: 'bg-tg-sun-soft' },
-  { icon: '✍️', title: 'Grammatika', hint: 'Qoida testlari', bg: 'bg-tg-grape-soft' },
-  { icon: '📖', title: 'Reading', hint: 'Matn oʻqish', bg: 'bg-tg-leaf-soft' },
-  { icon: '🎧', title: 'Listening', hint: 'Tinglab tushunish', bg: 'bg-tg-blue-soft' },
-]
-
+/**
+ * Kaggle: the home of the learning games (each with its own name -- vocabulary, reading,
+ * listening and more). One card for now, so the tab's shape doesn't change when they arrive.
+ */
 function ComingSoon() {
   return (
     <Section title="Oʻyinlar">
-      <div className="grid grid-cols-2 gap-2.5">
-        {SOON.map((s) => (
-          <div key={s.title} className={`flex flex-col gap-1 rounded-[22px] p-4 ${s.bg}`}>
-            <span className="text-3xl" aria-hidden>
-              {s.icon}
-            </span>
-            <span className="font-tg-display text-lg font-semibold leading-tight">{s.title}</span>
-            <span className="text-[13px] font-bold text-tg-body">{s.hint}</span>
-            <span className="mt-1 self-start rounded-full bg-white px-2.5 py-0.5 text-xs font-extrabold text-tg-muted">Tez orada</span>
-          </div>
-        ))}
+      <div className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-grape via-tg-grape-2 to-tg-blue p-5 text-white">
+        {/* Soft sun-coloured bubbles behind, for a playful look. */}
+        <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-tg-sun/30" aria-hidden />
+        <span className="absolute -bottom-10 right-16 h-20 w-20 rounded-full bg-white/15" aria-hidden />
+        <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] bg-white/20 text-4xl" aria-hidden>
+          🎮
+        </span>
+        <span className="relative flex min-w-0 grow flex-col items-start gap-1">
+          <span className="font-tg-display text-[28px] font-bold leading-none">Kaggle</span>
+          <span className="text-sm font-bold text-tg-grape-soft">Oʻyin orqali oʻrgan</span>
+          <span className="mt-1.5 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">Tez orada</span>
+        </span>
       </div>
     </Section>
   )
