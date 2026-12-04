@@ -1,4 +1,4 @@
-import { ValidationError, roundPoints, type SmartWord } from '@tashkurgan/shared'
+import { SMART_SECONDS, ValidationError, isSmartSeconds, roundPoints, type SmartWord } from '@tashkurgan/shared'
 
 export type { SmartWord }
 
@@ -22,8 +22,6 @@ export const STREAK_FROM = 3
 export const LATENCY_ALLOWANCE_MS = 400
 export const LATE_GRACE_MS = 2000
 
-export const MIN_SECONDS = 5
-export const MAX_SECONDS = 120
 export const MIN_WORDS = 4
 export const MAX_QUESTIONS = 60
 const MIN_OPTIONS = 2
@@ -116,8 +114,8 @@ export function validateSmartInput(input: SmartGameInput): void {
   if (!Number.isInteger(input.maxPoints) || input.maxPoints < 0) {
     throw new ValidationError('Points must be a whole number, 0 or more')
   }
-  if (!Number.isInteger(input.secondsPerQuestion) || input.secondsPerQuestion < MIN_SECONDS || input.secondsPerQuestion > MAX_SECONDS) {
-    throw new ValidationError(`Time per question must be ${MIN_SECONDS}-${MAX_SECONDS} seconds`)
+  if (!isSmartSeconds(input.secondsPerQuestion)) {
+    throw new ValidationError(`Time per question must be one of ${SMART_SECONDS.join(', ')} seconds`)
   }
 
   if (input.kind === 'VOCABULARY') {

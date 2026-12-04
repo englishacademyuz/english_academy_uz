@@ -112,7 +112,56 @@
   animation: smart-confetti linear forwards;
 }
 
+/* The lobby: a slowly shifting gradient, answer shapes drifting about, a bobbing pad. */
+.smart-lobby {
+  background: linear-gradient(135deg, #4c2a9e, #7048e8 35%, #3b5bdb 70%, #1c7ed6);
+  background-size: 300% 300%;
+  animation: smart-lobby-bg 14s ease-in-out infinite;
+}
+@keyframes smart-lobby-bg {
+  0%, 100% { background-position: 0% 30%; }
+  50% { background-position: 100% 70%; }
+}
+
+@keyframes smart-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  33% { transform: translate3d(14px, -22px, 0) rotate(12deg); }
+  66% { transform: translate3d(-12px, 10px, 0) rotate(-10deg); }
+}
+.smart-drift { animation: smart-drift 9s ease-in-out infinite; }
+
+@keyframes smart-bob {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-10px) rotate(6deg); }
+}
+.smart-bob { display: inline-block; animation: smart-bob 2.4s ease-in-out infinite; }
+
+/* "Ready" breathing, so it's clear what to press. */
+@keyframes smart-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #c48a00, 0 0 0 0 rgba(255, 212, 59, 0.55); }
+  50% { transform: scale(1.03); box-shadow: 0 6px 0 #c48a00, 0 0 0 14px rgba(255, 212, 59, 0); }
+}
+.smart-breathe { animation: smart-breathe 1.8s ease-in-out infinite; }
+
+/* Equalizer bars: the music is on. */
+@keyframes smart-eq {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.smart-eq > span {
+  display: block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: bottom;
+  animation: smart-eq 900ms ease-in-out infinite;
+}
+.smart-eq > span:nth-child(2) { animation-delay: -300ms; }
+.smart-eq > span:nth-child(3) { animation-delay: -600ms; }
+
 @media (prefers-reduced-motion: reduce) {
+  .smart-lobby, .smart-drift, .smart-bob, .smart-breathe, .smart-eq > span { animation: none; }
   .smart-pop, .smart-shake, .smart-float, .smart-rise, .smart-flicker, .smart-confetti { animation: none; }
   .smart-confetti { display: none; }
 }

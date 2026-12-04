@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ChevronLeft, Volume2, VolumeX } from 'lucide-react'
 import { MiniApiError, miniApi } from '../api'
 import { BigButton, ErrorState, Loading, Screen } from '../components/kit'
 import { formatDateTime } from '../format'
+import { LOBBY_TRACKS, smartMusic, useSmartMusic } from '../smartMusic'
 import { haptic } from '../telegram'
-import type { SmartAnswerResult, SmartPlayResult, SmartPlayState } from '../types'
+import type { MiniSmartGame, SmartAnswerResult, SmartPlayResult, SmartPlayState } from '../types'
 
 /**
  * Playing a SMART game, Kahoot-style: a "ready?" screen and a 3-2-1, then one question at a time
@@ -70,6 +72,9 @@ export function SmartPlayPage() {
     },
   })
 
+  // Leaving the game silences it.
+  useEffect(() => () => smartMusic.stop(0), [])
+
   // A finished game opens straight on its result; one left mid-way skips the countdown.
   const played = game?.play
   const autoStarted = useRef(false)
@@ -125,41 +130,160 @@ export function SmartPlayPage() {
   if (phase.kind === 'finished') return <Finished result={phase.result} onDone={() => navigate('/student/quizzes')} />
   if (played || start.isPending) return <Loading />
 
-  // Intro: what the game is, and "ready?".
   return (
-    <Screen back={back}>
-      <section className="smart-pop relative flex flex-col items-center gap-3 overflow-hidden rounded-[32px] bg-linear-to-br from-tg-grape via-tg-grape-2 to-tg-blue px-5 py-8 text-center text-white">
-        <span className="absolute -right-8 -top-10 h-36 w-36 rounded-full bg-tg-sun/30" aria-hidden />
-        <span className="absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-white/15" aria-hidden />
-        <span className="relative text-6xl" aria-hidden>
+    <Lobby
+      game={game}
+      onReady={() => {
+        // This tap is what lets the phone play the questions' music later.
+        smartMusic.unlock()
+        smartMusic.stop(700)
+        setPhase({ kind: 'countdown', n: 3 })
+      }}
+    />
+  )
+}
+
+/** The answer shapes, drifting about the lobby. */
+const LOBBY_SHAPES = [
+  { shape: '▲', className: 'left-[6%] top-[14%] text-5xl text-tg-cherry/70', delay: '0s' },
+  { shape: '◆', className: 'right-[8%] top-[30%] text-4xl text-tg-sun/70', delay: '-2s' },
+  { shape: '●', className: 'left-[12%] top-[58%] text-4xl text-tg-leaf/70', delay: '-4s' },
+  { shape: '■', className: 'right-[14%] top-[66%] text-5xl text-white/25', delay: '-6s' },
+  { shape: '★', className: 'left-[44%] top-[6%] text-3xl text-white/30', delay: '-3s' },
+  { shape: '♥', className: 'right-[30%] bottom-[8%] text-3xl text-tg-orange/60', delay: '-5s' },
+]
+
+/** Before the game: what it is, the music (the child picks the tune), and one big "ready". */
+function Lobby({ game, onReady }: { game: MiniSmartGame; onReady: () => void }) {
+  const music = useSmartMusic()
+
+  // The lobby tune starts with the lobby -- or, where the phone wants a tap first, with any tap.
+  useEffect(() => {
+    if (!game.isOpen) return
+    smartMusic.lobby()
+    const onTap = () => smartMusic.unlock()
+    document.addEventListener('pointerdown', onTap)
+    return () => document.removeEventListener('pointerdown', onTap)
+  }, [game.isOpen])
+
+  return (
+    <div className="smart-lobby relative flex min-h-screen flex-col overflow-hidden px-[18px] pb-8 pt-4 text-white">
+      {LOBBY_SHAPES.map((s) => (
+        <span
+          key={s.shape}
+          className={`smart-drift pointer-events-none absolute select-none ${s.className}`}
+          style={{ animationDelay: s.delay }}
+          aria-hidden
+        >
+          {s.shape}
+        </span>
+      ))}
+
+      <div className="relative flex items-center justify-between gap-2">
+        <Link to="/student/quizzes" className="flex min-h-11 items-center gap-1 text-base font-extrabold text-white/90">
+          <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.5} />
+          Mashq
+        </Link>
+        {game.isOpen && <MusicPicker />}
+      </div>
+
+      <div className="relative flex grow flex-col items-center justify-center gap-4 py-6 text-center">
+        <span className="smart-bob text-[76px] leading-none drop-shadow-lg" aria-hidden>
           🎮
         </span>
-        <span className="relative rounded-full bg-white/20 px-3 py-1 text-[13px] font-extrabold">
+        <span className="rounded-full bg-white/20 px-3.5 py-1 text-[13px] font-extrabold tracking-wide">
           SMART · {game.kind === 'VOCABULARY' ? 'Soʻz oʻyini' : 'Test oʻyini'}
         </span>
-        <h1 className="relative font-tg-display text-[32px] font-bold leading-tight">{game.title}</h1>
-        <div className="relative grid w-full grid-cols-3 gap-2">
+        <h1 className="smart-pop font-tg-display text-[40px] font-bold leading-[1.05] drop-shadow-md">{game.title}</h1>
+        <div className="grid w-full grid-cols-3 gap-2">
           <IntroTile value={game.questionCount} label="savol" />
           <IntroTile value={`${game.secondsPerQuestion} s`} label="har biriga" />
           <IntroTile value={game.maxPoints} label="ball" />
         </div>
-      </section>
+        <ul className="flex w-full flex-col gap-2 rounded-[22px] bg-white/12 p-4 text-left text-[15px] font-bold backdrop-blur-sm">
+          <li>⚡ Qancha tez toʻgʻri javob bersang, shuncha koʻp hisob</li>
+          <li>🔥 Ketma-ket 3 ta toʻgʻri javob — qoʻshimcha hisob</li>
+          <li>☝️ Faqat bir marta oʻynash mumkin</li>
+          {game.deadline && <li>⏳ {formatDateTime(game.deadline)} gacha</li>}
+        </ul>
+      </div>
 
-      <ul className="flex flex-col gap-2 rounded-[24px] border-2 border-tg-line bg-white p-4 text-[15px] font-bold text-tg-body">
-        <li>⚡ Qancha tez toʻgʻri javob bersang, shuncha koʻp hisob</li>
-        <li>🔥 Ketma-ket 3 ta toʻgʻri javob — qoʻshimcha hisob</li>
-        <li>☝️ Faqat bir marta oʻynash mumkin</li>
-        {game.deadline && <li>⏳ {formatDateTime(game.deadline)} gacha</li>}
-      </ul>
+      <div className="relative flex flex-col items-center gap-3">
+        {game.isOpen ? (
+          <>
+            {music.blocked && !music.muted && <span className="text-[13px] font-bold text-white/80">🔈 Musiqa uchun ekranga bosing</span>}
+            <button
+              type="button"
+              onClick={onReady}
+              className="smart-breathe min-h-16 w-full rounded-[22px] bg-tg-sun px-4 font-tg-display text-[22px] font-bold text-tg-ink active:translate-y-1"
+            >
+              Tayyorman, boshladik! ▶
+            </button>
+          </>
+        ) : (
+          <p className="rounded-[18px] bg-white/15 px-4 py-3 text-center text-[15px] font-bold">Bu oʻyin yopilgan.</p>
+        )}
+      </div>
+    </div>
+  )
+}
 
-      {game.isOpen ? (
-        <BigButton tone="green" onClick={() => setPhase({ kind: 'countdown', n: 3 })}>
-          Tayyorman, boshladik!
-        </BigButton>
-      ) : (
-        <p className="text-center text-[15px] font-bold text-tg-muted">Bu oʻyin yopilgan.</p>
-      )}
-    </Screen>
+/** Top-right corner: one round button per lobby tune, and sound on/off. */
+function MusicPicker() {
+  const music = useSmartMusic()
+  const on = music.playing && !music.muted && !music.blocked
+  return (
+    <div className="flex items-center gap-1 rounded-full bg-black/20 p-1 backdrop-blur-sm" role="group" aria-label="Musiqa">
+      <span className={`smart-eq mx-1.5 flex h-3.5 items-end gap-[3px] text-tg-sun ${on ? '' : 'opacity-40 [&>span]:[animation:none]'}`} aria-hidden>
+        <span />
+        <span />
+        <span />
+      </span>
+      {LOBBY_TRACKS.map((t) => {
+        const chosen = music.lobby === t.n
+        return (
+          <button
+            key={t.n}
+            type="button"
+            title={t.label}
+            aria-label={`Musiqa: ${t.label}`}
+            aria-pressed={chosen}
+            onClick={() => {
+              haptic('tap')
+              if (music.muted) smartMusic.setMuted(false)
+              smartMusic.lobby(t.n)
+            }}
+            className={`flex h-9 w-9 items-center justify-center rounded-full text-lg transition ${
+              chosen ? 'scale-110 bg-white shadow-md' : 'bg-white/10 opacity-80'
+            }`}
+          >
+            {t.emoji}
+          </button>
+        )
+      })}
+      <SoundToggle className="h-9 w-9 bg-white/10 text-white" />
+    </div>
+  )
+}
+
+function SoundToggle({ className }: { className: string }) {
+  const music = useSmartMusic()
+  // Refused by the phone until a tap: shown as off, and this tap turns it on.
+  const silent = music.muted || music.blocked
+  return (
+    <button
+      type="button"
+      aria-label={silent ? 'Ovozni yoqish' : 'Ovozni oʻchirish'}
+      aria-pressed={silent}
+      onClick={() => {
+        haptic('tap')
+        if (music.blocked && !music.muted) smartMusic.unlock()
+        else smartMusic.setMuted(!music.muted)
+      }}
+      className={`flex items-center justify-center rounded-full ${className}`}
+    >
+      {silent ? <VolumeX className="h-[18px] w-[18px]" strokeWidth={2.5} /> : <Volume2 className="h-[18px] w-[18px]" strokeWidth={2.5} />}
+    </button>
   )
 }
 
@@ -209,8 +333,15 @@ function QuestionView({ q, busy, onAnswer }: { q: Question; busy: boolean; onAns
   const limit = q.secondsPerQuestion * 1000
   // Time ran out before a tap: that's an answer too (a missed one).
   const left = useTimeLeft(q.remainingMs, () => {
+    smartMusic.stop(150)
     if (picked === null && !busy) onAnswer(null)
   })
+
+  // This question's track, joined where the clock is (a question picked up mid-way).
+  const { secondsPerQuestion, index, remainingMs } = q
+  useEffect(() => {
+    smartMusic.question(secondsPerQuestion, index, secondsPerQuestion * 1000 - remainingMs)
+  }, [secondsPerQuestion, index, remainingMs])
   const [barWidth, setBarWidth] = useState((q.remainingMs / limit) * 100)
 
   // Start the bar where the clock is, then let it slide to empty over the time left.
@@ -237,6 +368,7 @@ function QuestionView({ q, busy, onAnswer }: { q: Question; busy: boolean; onAns
         <span className="ml-auto rounded-full bg-tg-sun px-3 py-1 font-tg-display text-[15px] font-bold tabular-nums text-tg-ink">
           {q.score.toLocaleString('ru-RU')}
         </span>
+        <SoundToggle className="h-8 w-8 bg-tg-sand text-tg-ink" />
       </div>
 
       <div className="flex items-center gap-3">
@@ -268,6 +400,7 @@ function QuestionView({ q, busy, onAnswer }: { q: Question; busy: boolean; onAns
               type="button"
               disabled={busy || picked !== null}
               onClick={() => {
+                smartMusic.stop(250)
                 setPicked(option.id)
                 onAnswer(option.id)
               }}

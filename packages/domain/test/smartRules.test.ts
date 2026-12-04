@@ -115,9 +115,9 @@ describe('validateSmartInput', () => {
     expect(() => validateSmartInput({ ...base, kind: 'VOCABULARY', words: [{ word: 'a', translation: 'b' }] })).toThrow(/at least 4 words/)
   })
 
-  it('keeps the time per question between 5 and 120 seconds', () => {
+  it('only takes the times the soundtracks are cut to', () => {
     const questions = [{ text: 'Q', options: [{ text: 'a', isCorrect: true }, { text: 'b', isCorrect: false }] }]
-    expect(() => validateSmartInput({ ...base, secondsPerQuestion: 3, kind: 'TEST', questions })).toThrow(/5-120 seconds/)
+    expect(() => validateSmartInput({ ...base, secondsPerQuestion: 15, kind: 'TEST', questions })).toThrow(/5, 10, 20, 30, 60 seconds/)
     expect(() => validateSmartInput({ ...base, kind: 'TEST', questions })).not.toThrow()
   })
 })

@@ -3,8 +3,6 @@ import { z } from 'zod'
 import { prisma } from '@tashkurgan/db'
 import {
   MAX_QUESTIONS,
-  MAX_SECONDS,
-  MIN_SECONDS,
   assertCan,
   closeSmartGame,
   createSmartGame,
@@ -15,7 +13,7 @@ import {
   updateSmartDraft,
   type Recipient,
 } from '@tashkurgan/domain'
-import { NotFoundError } from '@tashkurgan/shared'
+import { NotFoundError, SMART_SECONDS, isSmartSeconds } from '@tashkurgan/shared'
 
 export type SmartAnnouncement = {
   gameId: string
@@ -32,7 +30,7 @@ export type SmartNotifier = (recipients: Recipient[], game: SmartAnnouncement) =
 const common = {
   title: z.string().min(1),
   maxPoints: z.number().int().min(0),
-  secondsPerQuestion: z.number().int().min(MIN_SECONDS).max(MAX_SECONDS),
+  secondsPerQuestion: z.number().int().refine(isSmartSeconds, { message: `One of ${SMART_SECONDS.join(', ')} seconds` }),
 }
 
 const gameSchema = z.discriminatedUnion('kind', [

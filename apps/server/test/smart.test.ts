@@ -25,7 +25,7 @@ const WORDS_GAME = {
   kind: 'VOCABULARY',
   title: 'Animals',
   maxPoints: 10,
-  secondsPerQuestion: 15,
+  secondsPerQuestion: 10,
   words: [
     { word: 'cat', translation: 'mushuk' },
     { word: 'dog', translation: 'it' },

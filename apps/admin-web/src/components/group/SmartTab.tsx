@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { SMART_SECONDS, smartSecondsFor } from '@tashkurgan/shared'
 import { Check, ChevronDown, ChevronRight, ClipboardPaste, Pencil, Plus, Send, Sparkles, Square, Trash2 } from 'lucide-react'
 import { smartGames as smartApi } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -322,7 +323,8 @@ function SmartEditor({
   const [kind, setKind] = useState<SmartGameKind>(game?.kind ?? 'VOCABULARY')
   const [title, setTitle] = useState(game?.title ?? '')
   const [maxPoints, setMaxPoints] = useState(String(game?.maxPoints ?? 20))
-  const [seconds, setSeconds] = useState(String(game?.secondsPerQuestion ?? 20))
+  // Older drafts may hold a time no longer offered: the nearest one that fits is picked.
+  const [seconds, setSeconds] = useState<number>(smartSecondsFor(game?.secondsPerQuestion ?? 20))
   const [words, setWords] = useState<SmartWord[]>(game?.words?.length ? game.words : [blankWord(), blankWord(), blankWord(), blankWord()])
   const [questions, setQuestions] = useState<QuizQuestionInput[]>(
     game?.kind === 'TEST'
@@ -333,7 +335,7 @@ function SmartEditor({
   const [modal, setModal] = useState<'prompt' | 'import' | null>(null)
 
   const filledWords = words.filter((w) => !isBlankWord(w))
-  const common = { title, maxPoints: Number(maxPoints), secondsPerQuestion: Number(seconds) }
+  const common = { title, maxPoints: Number(maxPoints), secondsPerQuestion: seconds }
   const input: SmartGameInput =
     kind === 'VOCABULARY'
       ? { ...common, kind, words: filledWords.map((w) => ({ word: w.word.trim(), translation: w.translation.trim() })) }
@@ -343,9 +345,6 @@ function SmartEditor({
   function problem(): string | null {
     if (!title.trim()) return 'Oʻyin nomini kiriting'
     if (!Number.isInteger(common.maxPoints) || common.maxPoints < 0) return 'Ball 0 yoki undan katta butun son boʻlsin'
-    if (!Number.isInteger(common.secondsPerQuestion) || common.secondsPerQuestion < 5 || common.secondsPerQuestion > 120) {
-      return 'Har bir savol uchun vaqt 5–120 soniya boʻlsin'
-    }
     if (input.kind === 'VOCABULARY') {
       if (input.words.length < MIN_WORDS) return `Kamida ${MIN_WORDS} ta soʻz kiriting`
       const half = filledWords.findIndex((w) => !w.word.trim() || !w.translation.trim())
@@ -418,16 +417,35 @@ function SmartEditor({
           ))}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[1fr_9rem_11rem]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
           <Field label="Oʻyin nomi">
             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'VOCABULARY' ? 'Animals' : 'Present Simple'} />
           </Field>
           <Field label="Ball">
             <Input type="number" min={0} step={1} value={maxPoints} onChange={(e) => setMaxPoints(e.target.value)} />
           </Field>
-          <Field label="Har savolga (soniya)">
-            <Input type="number" min={5} max={120} step={1} value={seconds} onChange={(e) => setSeconds(e.target.value)} />
-          </Field>
+        </div>
+        <div>
+          <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">Har bir savolga vaqt</p>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Har bir savolga vaqt">
+            {SMART_SECONDS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                role="radio"
+                aria-checked={seconds === s}
+                onClick={() => setSeconds(s)}
+                className={`min-w-16 rounded-lg border px-3 py-2 text-sm font-semibold tabular-nums ${
+                  seconds === s
+                    ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800'
+                }`}
+              >
+                {s} s
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Har bir vaqtga oʻz musiqasi bor — oʻquvchi savol vaqtida shu musiqani eshitadi.</p>
         </div>
         <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
           Hammasiga darhol toʻgʻri javob bergan oʻquvchi toʻliq ballni oladi, qolganlar — hisobiga mutanosib.
