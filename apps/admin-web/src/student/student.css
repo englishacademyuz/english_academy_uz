@@ -160,7 +160,33 @@
 .smart-eq > span:nth-child(2) { animation-delay: -300ms; }
 .smart-eq > span:nth-child(3) { animation-delay: -600ms; }
 
+/* Juftini top: cards that turn over. */
+.flip-card { perspective: 700px; }
+.flip-card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 380ms cubic-bezier(0.3, 0.8, 0.4, 1.1);
+}
+.flip-card-inner.is-flipped { transform: rotateY(180deg); }
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow-wrap: anywhere;
+}
+.flip-card-back { transform: rotateY(180deg); }
+
 @media (prefers-reduced-motion: reduce) {
+  .flip-card-inner { transition: none; }
   .smart-lobby, .smart-drift, .smart-bob, .smart-breathe, .smart-eq > span { animation: none; }
   .smart-pop, .smart-shake, .smart-float, .smart-rise, .smart-flicker, .smart-confetti { animation: none; }
   .smart-confetti { display: none; }

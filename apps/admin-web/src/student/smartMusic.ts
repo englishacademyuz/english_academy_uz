@@ -88,10 +88,13 @@ function tryPlay() {
   )
 }
 
-function start(url: string, loop: boolean, atSeconds = 0) {
+/** The lobby tune's volume: full in the SMART lobby, softer under the practice games. */
+let lobbyVolume = 1
+
+function start(url: string, loop: boolean, atSeconds = 0, volume = 1) {
   const a = element()
   window.clearInterval(fadeTimer)
-  a.volume = 1
+  a.volume = volume
   if (a.src !== new URL(url, window.location.href).href) a.src = url
   a.loop = loop
   const seek = () => {
@@ -108,11 +111,12 @@ function start(url: string, loop: boolean, atSeconds = 0) {
 }
 
 export const smartMusic = {
-  /** The lobby's tune, looping; `n` switches to another. */
-  lobby(n = state.lobby) {
+  /** The lobby's tune, looping; `n` switches to another. Also the practice games' background music. */
+  lobby(n = state.lobby, volume = lobbyVolume) {
     if (n !== state.lobby) save('smart-lobby', String(n))
+    lobbyVolume = volume
     set({ lobby: n })
-    start(lobbyUrl(n), true)
+    start(lobbyUrl(n), true, 0, volume)
   },
 
   /** A question's track, joined `elapsedMs` in when the question was picked up mid-way. */
@@ -128,10 +132,11 @@ export const smartMusic = {
     window.clearInterval(fadeTimer)
     if (fadeMs <= 0) return a.pause()
     const steps = 7
+    const from = a.volume
     let step = 0
     fadeTimer = window.setInterval(() => {
       step += 1
-      a.volume = Math.max(0, 1 - step / steps)
+      a.volume = Math.max(0, from * (1 - step / steps))
       if (step >= steps) {
         window.clearInterval(fadeTimer)
         a.pause()

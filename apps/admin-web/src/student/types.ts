@@ -336,3 +336,32 @@ export type SmartAnswerResult = {
   score: number
   finished: boolean
 }
+
+// Practice: always there, worth no points.
+
+export type PracticeSummary = {
+  streak: number
+  doneToday: boolean
+  dueCount: number
+  learningCount: number
+  masteredCount: number
+  wordCount: number
+}
+
+export type PracticeWord = { word: string; translation: string }
+
+export type PracticeQuestion = {
+  cardId: string | null
+  word: PracticeWord | null
+  label: string
+  prompt: string
+  options: string[]
+  answer: string
+}
+
+export type PracticeResult = { cardId: string | null; word: PracticeWord | null; correct: boolean }
+
+export type DailyChallenge = { doneToday: boolean; streak: number; questions: PracticeQuestion[] }
+export type DailyDone = { correct: number; total: number; streak: number; firstToday: boolean }
+export type ReviewRound = { dueCount: number; nextDueAt: string | null; questions: PracticeQuestion[] }
+export type ReviewDone = { mastered: number; dueCount: number }

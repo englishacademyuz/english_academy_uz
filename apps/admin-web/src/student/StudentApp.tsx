@@ -15,6 +15,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { QuizzesPage } from './pages/QuizzesPage'
 import { QuizPage } from './pages/QuizPage'
 import { SmartPlayPage } from './pages/SmartPlayPage'
+import { DailyPage, MatchPage, ReviewPage } from './pages/PracticePage'
 import { ChatPage } from './pages/ChatPage'
 import { NewsDetailPage, NewsPage } from './pages/NewsPage'
 import { AccountPickerPage } from './pages/AccountPickerPage'
@@ -92,10 +93,10 @@ function FullScreenMessage({ icon, title, text }: { icon: string; title: string;
   )
 }
 
-/** The bottom bar -- left off the chat screen (its composer sits there) and a SMART game (full screen). */
+/** The bottom bar -- left off the chat screen (its composer sits there) and the games (full screen). */
 function BottomNav() {
   const { pathname } = useLocation()
-  if (/^\/student\/(chat|smart\/[^/]+)\/?$/.test(pathname)) return null
+  if (/^\/student\/(chat|smart\/[^/]+|practice\/[^/]+)\/?$/.test(pathname)) return null
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-tg-line bg-white pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
       <div className="mx-auto grid max-w-lg grid-cols-5 px-1">
@@ -209,6 +210,9 @@ export function StudentApp() {
         <Route path="quizzes" element={<QuizzesPage />} />
         <Route path="quizzes/:id" element={<QuizPage />} />
         <Route path="smart/:id" element={<SmartPlayPage />} />
+        <Route path="practice/daily" element={<DailyPage />} />
+        <Route path="practice/review" element={<ReviewPage />} />
+        <Route path="practice/match" element={<MatchPage />} />
         <Route path="chat" element={<ChatPage />} />
         <Route path="news" element={<NewsPage />} />
         <Route path="news/:id" element={<NewsDetailPage />} />

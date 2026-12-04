@@ -20,6 +20,8 @@ export async function deleteStudent(studentId: string) {
     // Quiz answers go with their attempts (onDelete: Cascade); Telegram links, linking codes and the family chat go with the student.
     prisma.quizAttempt.deleteMany({ where }),
     prisma.pointTransaction.deleteMany({ where }),
+    // SMART answers go with their plays; review cards and practice days go with the student.
+    prisma.smartPlay.deleteMany({ where }),
     prisma.payment.deleteMany({ where }),
     prisma.assessmentResult.deleteMany({ where }),
     prisma.homeworkResult.deleteMany({ where }),

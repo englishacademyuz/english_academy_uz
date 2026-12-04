@@ -16,6 +16,13 @@ import type {
   MiniSubmission,
   MiniYearMonth,
   MiniSmartGame,
+  DailyChallenge,
+  DailyDone,
+  PracticeResult,
+  PracticeSummary,
+  PracticeWord,
+  ReviewDone,
+  ReviewRound,
   SmartAnswerResult,
   SmartPlayState,
 } from './types'
@@ -188,4 +195,12 @@ export const miniApi = {
       method: 'POST',
       body: JSON.stringify({ questionId, optionId }),
     }),
+  practice: () => request<PracticeSummary>('/student/practice'),
+  daily: () => request<DailyChallenge>('/student/practice/daily'),
+  finishDaily: (results: PracticeResult[]) =>
+    request<DailyDone>('/student/practice/daily', { method: 'POST', body: JSON.stringify({ results }) }),
+  review: () => request<ReviewRound>('/student/practice/review'),
+  finishReview: (results: PracticeResult[]) =>
+    request<ReviewDone>('/student/practice/review', { method: 'POST', body: JSON.stringify({ results }) }),
+  matchPairs: () => request<{ pairs: PracticeWord[] }>('/student/practice/match'),
 }

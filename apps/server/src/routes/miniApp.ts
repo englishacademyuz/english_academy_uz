@@ -7,7 +7,13 @@ import {
   addHomeworkVoice,
   answerQuizQuestion,
   answerSmartQuestion,
+  dailyChallenge,
+  finishDaily,
+  finishReview,
   listSmartGamesForStudent,
+  matchPairs,
+  practiceSummary,
+  reviewSession,
   playSmartGame,
   smartPlayState,
   assertCanAddHomeworkFile,
@@ -67,6 +73,18 @@ const monthQuery = z.object({ year: z.coerce.number().int(), month: z.coerce.num
 const answerBody = z.object({ optionId: z.string() })
 /** `optionId` null: the timer ran out on the phone before a tap. */
 const smartAnswerBody = z.object({ questionId: z.string(), optionId: z.string().nullable() })
+/** A practice round's answers, checked on the phone: practice is worth no points. */
+const practiceResultsBody = z.object({
+  results: z
+    .array(
+      z.object({
+        cardId: z.string().nullish(),
+        word: z.object({ word: z.string().max(200), translation: z.string().max(200) }).nullish(),
+        correct: z.boolean(),
+      }),
+    )
+    .max(20),
+})
 const chatMessageBody = z.object({ text: z.string() })
 /** A phone photo the app has shrunk is well under 1 MB; this leaves room for an unshrunk one. */
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -715,6 +733,19 @@ export const miniAppRoutes: FastifyPluginAsync<{ fileStore?: HomeworkFileStore }
     const { questionId, optionId } = smartAnswerBody.parse(request.body)
     return answerSmartQuestion(id, questionId, optionId, me(request).id)
   })
+
+  // Practice (no points): Kunlik 5, Takrorlash and Juftini top, from the student's word bank.
+  app.get('/student/practice', async (request) => practiceSummary(me(request).id))
+
+  app.get('/student/practice/daily', async (request) => dailyChallenge(me(request).id))
+
+  app.post('/student/practice/daily', async (request) => finishDaily(me(request).id, practiceResultsBody.parse(request.body).results))
+
+  app.get('/student/practice/review', async (request) => reviewSession(me(request).id))
+
+  app.post('/student/practice/review', async (request) => finishReview(me(request).id, practiceResultsBody.parse(request.body).results))
+
+  app.get('/student/practice/match', async (request) => matchPairs(me(request).id))
 
   // Oʻqituvchi bilan muloqot: the family's thread with the teacher. Opening it marks the teacher's answers seen.
   app.get('/student/chat', async (request) => {

@@ -37,6 +37,7 @@ export function QuizzesPage() {
   return (
     <Screen title="Mashq" subtitle="Testlar va oʻyinlar bilan bilimingni mustahkamla">
       <SmartSection />
+      <PracticeSection />
 
       <Section title="Testlar">
         {open.length === 0 ? (
@@ -160,6 +161,63 @@ function SmartSection() {
           <ChevronRight className="h-5 w-5 shrink-0 text-tg-faint" strokeWidth={2.5} />
         </Link>
       ))}
+    </Section>
+  )
+}
+
+/**
+ * Har kungi mashq: practice that is always there and worth no points -- Kunlik 5 for a streak,
+ * Takrorlash for what was got wrong, Juftini top for fun.
+ */
+function PracticeSection() {
+  const practice = useQuery({ queryKey: ['mini', 'practice'], queryFn: miniApi.practice })
+  const p = practice.data
+
+  return (
+    <Section title="Har kungi mashq">
+      <Link
+        to="/student/practice/daily"
+        className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-orange via-tg-cherry to-tg-grape-2 p-5 text-white active:scale-[0.99]"
+      >
+        <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-tg-sun/30" aria-hidden />
+        <span className="relative flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-[20px] bg-white/20" aria-hidden>
+          <span className={`text-3xl leading-none ${p && p.streak > 0 ? 'smart-flicker' : 'grayscale'}`}>🔥</span>
+          <span className="font-tg-display text-[15px] font-bold leading-none">{p?.streak ?? 0}</span>
+        </span>
+        <span className="relative flex min-w-0 grow flex-col items-start gap-1">
+          <span className="font-tg-display text-[26px] font-bold leading-none">Kunlik 5</span>
+          <span className="text-sm font-bold text-white/85">
+            {p?.doneToday ? 'Bugungisi bajarildi ✓ — yana oʻynasa ham boʻladi' : '5 ta savol · 1 daqiqa'}
+          </span>
+          {!p?.doneToday && (
+            <span className="mt-1 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">
+              {p && p.streak > 0 ? `Olovni oʻchirma! ▶` : 'Boshlash ▶'}
+            </span>
+          )}
+        </span>
+      </Link>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Link to="/student/practice/review" className="relative flex flex-col gap-1.5 rounded-[24px] border-2 border-tg-line bg-white p-4 active:scale-[0.99]">
+          {p && p.dueCount > 0 && (
+            <span className="absolute right-3 top-3 rounded-full bg-tg-cherry px-2 py-0.5 text-[12px] font-extrabold text-white">{p.dueCount}</span>
+          )}
+          <span className="text-3xl" aria-hidden>
+            🧠
+          </span>
+          <span className="font-tg-display text-[19px] font-semibold leading-tight">Takrorlash</span>
+          <span className="text-[13px] font-bold text-tg-muted">
+            {!p ? ' ' : p.dueCount > 0 ? `${p.dueCount} ta kutmoqda` : p.masteredCount > 0 ? `${p.masteredCount} ta oʻrganildi` : 'Xatolaring shu yerda'}
+          </span>
+        </Link>
+        <Link to="/student/practice/match" className="flex flex-col gap-1.5 rounded-[24px] border-2 border-tg-line bg-white p-4 active:scale-[0.99]">
+          <span className="text-3xl" aria-hidden>
+            🃏
+          </span>
+          <span className="font-tg-display text-[19px] font-semibold leading-tight">Juftini top</span>
+          <span className="text-[13px] font-bold text-tg-muted">{p ? `${p.wordCount} ta soʻzdan` : ' '}</span>
+        </Link>
+      </div>
     </Section>
   )
 }

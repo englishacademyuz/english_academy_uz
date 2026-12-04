@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft, Volume2, VolumeX } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { MiniApiError, miniApi } from '../api'
 import { BigButton, ErrorState, Loading, Screen } from '../components/kit'
 import { formatDateTime } from '../format'
-import { LOBBY_TRACKS, smartMusic, useSmartMusic } from '../smartMusic'
+import { MusicPicker, SoundToggle, useBackgroundMusic } from '../components/MusicControls'
+import { smartMusic, useSmartMusic } from '../smartMusic'
 import { haptic } from '../telegram'
 import type { MiniSmartGame, SmartAnswerResult, SmartPlayResult, SmartPlayState } from '../types'
 
@@ -156,15 +157,8 @@ const LOBBY_SHAPES = [
 /** Before the game: what it is, the music (the child picks the tune), and one big "ready". */
 function Lobby({ game, onReady }: { game: MiniSmartGame; onReady: () => void }) {
   const music = useSmartMusic()
-
-  // The lobby tune starts with the lobby -- or, where the phone wants a tap first, with any tap.
-  useEffect(() => {
-    if (!game.isOpen) return
-    smartMusic.lobby()
-    const onTap = () => smartMusic.unlock()
-    document.addEventListener('pointerdown', onTap)
-    return () => document.removeEventListener('pointerdown', onTap)
-  }, [game.isOpen])
+  // The lobby tune plays while the lobby is open -- or, where the phone wants a tap first, from the first tap.
+  useBackgroundMusic(game.isOpen)
 
   return (
     <div className="smart-lobby relative flex min-h-screen flex-col overflow-hidden px-[18px] pb-8 pt-4 text-white">
@@ -225,65 +219,6 @@ function Lobby({ game, onReady }: { game: MiniSmartGame; onReady: () => void }) 
         )}
       </div>
     </div>
-  )
-}
-
-/** Top-right corner: one round button per lobby tune, and sound on/off. */
-function MusicPicker() {
-  const music = useSmartMusic()
-  const on = music.playing && !music.muted && !music.blocked
-  return (
-    <div className="flex items-center gap-1 rounded-full bg-black/20 p-1 backdrop-blur-sm" role="group" aria-label="Musiqa">
-      <span className={`smart-eq mx-1.5 flex h-3.5 items-end gap-[3px] text-tg-sun ${on ? '' : 'opacity-40 [&>span]:[animation:none]'}`} aria-hidden>
-        <span />
-        <span />
-        <span />
-      </span>
-      {LOBBY_TRACKS.map((t) => {
-        const chosen = music.lobby === t.n
-        return (
-          <button
-            key={t.n}
-            type="button"
-            title={t.label}
-            aria-label={`Musiqa: ${t.label}`}
-            aria-pressed={chosen}
-            onClick={() => {
-              haptic('tap')
-              if (music.muted) smartMusic.setMuted(false)
-              smartMusic.lobby(t.n)
-            }}
-            className={`flex h-9 w-9 items-center justify-center rounded-full text-lg transition ${
-              chosen ? 'scale-110 bg-white shadow-md' : 'bg-white/10 opacity-80'
-            }`}
-          >
-            {t.emoji}
-          </button>
-        )
-      })}
-      <SoundToggle className="h-9 w-9 bg-white/10 text-white" />
-    </div>
-  )
-}
-
-function SoundToggle({ className }: { className: string }) {
-  const music = useSmartMusic()
-  // Refused by the phone until a tap: shown as off, and this tap turns it on.
-  const silent = music.muted || music.blocked
-  return (
-    <button
-      type="button"
-      aria-label={silent ? 'Ovozni yoqish' : 'Ovozni oʻchirish'}
-      aria-pressed={silent}
-      onClick={() => {
-        haptic('tap')
-        if (music.blocked && !music.muted) smartMusic.unlock()
-        else smartMusic.setMuted(!music.muted)
-      }}
-      className={`flex items-center justify-center rounded-full ${className}`}
-    >
-      {silent ? <VolumeX className="h-[18px] w-[18px]" strokeWidth={2.5} /> : <Volume2 className="h-[18px] w-[18px]" strokeWidth={2.5} />}
-    </button>
   )
 }
 
