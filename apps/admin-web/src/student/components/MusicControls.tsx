@@ -20,7 +20,8 @@ export function useBackgroundMusic(enabled = true, volume = 1) {
     document.addEventListener('pointerdown', onTap)
     return () => {
       document.removeEventListener('pointerdown', onTap)
-      smartMusic.stop()
+      // Carried on if the next screen plays it too (the games lobby → a game).
+      smartMusic.release()
     }
   }, [enabled, volume])
 }

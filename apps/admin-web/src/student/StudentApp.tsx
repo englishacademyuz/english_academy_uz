@@ -16,6 +16,7 @@ import { QuizzesPage } from './pages/QuizzesPage'
 import { QuizPage } from './pages/QuizPage'
 import { SmartPlayPage } from './pages/SmartPlayPage'
 import { DailyPage, MatchPage, ReviewPage } from './pages/PracticePage'
+import { GamesPage, SmartGamesPage } from './pages/GamesPage'
 import { ChatPage } from './pages/ChatPage'
 import { NewsDetailPage, NewsPage } from './pages/NewsPage'
 import { AccountPickerPage } from './pages/AccountPickerPage'
@@ -27,7 +28,7 @@ const NAV = [
   { to: '/student', label: 'Asosiy', icon: HomeIcon, end: true },
   // Darslar holds three screens, switched from its top: lessons, homework, diary.
   { to: '/student/lessons', label: 'Darslar', icon: BookIcon, also: ['/student/homework', '/student/diary'] },
-  // Tests now; vocabulary, grammar, reading and listening games join them here.
+  // Tests, and the Oʻyinlar lobby: SMART and the practice games.
   { to: '/student/quizzes', label: 'Mashq', icon: GameIcon },
   { to: '/student/rating', label: 'Reyting', icon: TrophyIcon },
   { to: '/student/profile', label: 'Men', icon: UserIcon },
@@ -96,7 +97,7 @@ function FullScreenMessage({ icon, title, text }: { icon: string; title: string;
 /** The bottom bar -- left off the chat screen (its composer sits there) and the games (full screen). */
 function BottomNav() {
   const { pathname } = useLocation()
-  if (/^\/student\/(chat|smart\/[^/]+|practice\/[^/]+)\/?$/.test(pathname)) return null
+  if (/^\/student\/(chat|games(\/smart)?|smart\/[^/]+|practice\/[^/]+)\/?$/.test(pathname)) return null
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 border-t-2 border-tg-line bg-white pb-[max(12px,env(safe-area-inset-bottom))] pt-2">
       <div className="mx-auto grid max-w-lg grid-cols-5 px-1">
@@ -209,6 +210,8 @@ export function StudentApp() {
         <Route path="inbox" element={<InboxPage />} />
         <Route path="quizzes" element={<QuizzesPage />} />
         <Route path="quizzes/:id" element={<QuizPage />} />
+        <Route path="games" element={<GamesPage />} />
+        <Route path="games/smart" element={<SmartGamesPage />} />
         <Route path="smart/:id" element={<SmartPlayPage />} />
         <Route path="practice/daily" element={<DailyPage />} />
         <Route path="practice/review" element={<ReviewPage />} />

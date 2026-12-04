@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { miniApi } from '../api'
 import { DayBadge, Empty, ErrorState, Loading, Screen, Section } from '../components/kit'
 import { formatDateTime } from '../format'
-import type { MiniQuiz, MiniSmartGame } from '../types'
+import type { MiniQuiz } from '../types'
 
 function QuizStatus({ quiz }: { quiz: MiniQuiz }) {
   const pill = 'rounded-full px-2.5 py-0.5 text-[13px] font-extrabold'
@@ -36,8 +36,7 @@ export function QuizzesPage() {
 
   return (
     <Screen title="Mashq" subtitle="Testlar va oʻyinlar bilan bilimingni mustahkamla">
-      <SmartSection />
-      <PracticeSection />
+      <GamesCard />
 
       <Section title="Testlar">
         {open.length === 0 ? (
@@ -84,140 +83,49 @@ export function QuizzesPage() {
   )
 }
 
-/** A game's state for this student, as a small pill. */
-function SmartStatus({ game }: { game: MiniSmartGame }) {
-  const pill = 'rounded-full px-2.5 py-0.5 text-[13px] font-extrabold'
-  if (game.play?.completed) {
-    return (
-      <span className={`${pill} bg-tg-leaf-soft text-tg-leaf-dark`}>
-        {game.play.correctCount}/{game.questionCount} · +{game.play.points} ball
-      </span>
-    )
-  }
-  if (game.isOpen) {
-    return game.play ? (
-      <span className={`${pill} bg-tg-blue-soft text-tg-blue-dark`}>Davom ettiring</span>
-    ) : (
-      <span className={`${pill} bg-tg-sun text-tg-ink`}>Yangi!</span>
-    )
-  }
-  return <span className={`${pill} bg-tg-sand text-tg-muted`}>Oʻtkazib yuborilgan</span>
-}
-
 /**
- * SMART: the teacher's Kahoot-style games. The big card invites to the newest game not played
- * yet; every game is listed under it with how it went.
+ * Oʻyinlar: the way into the games lobby -- SMART and the practice games together -- with what's
+ * waiting there: new SMART games, the day's streak, cards to revise.
  */
-function SmartSection() {
-  const games = useQuery({ queryKey: ['mini', 'smart-games'], queryFn: miniApi.smartGames })
-  const list = games.data ?? []
-  const waiting = list.find((g) => g.isOpen && !g.play?.completed)
-
-  return (
-    <Section title="SMART oʻyinlar">
-      <Link
-        to={waiting ? `/student/smart/${waiting.id}` : '#'}
-        onClick={(e) => {
-          if (!waiting) e.preventDefault()
-        }}
-        className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-grape via-tg-grape-2 to-tg-blue p-5 text-white active:scale-[0.99]"
-      >
-        {/* Soft sun-coloured bubbles behind, for a playful look. */}
-        <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-tg-sun/30" aria-hidden />
-        <span className="absolute -bottom-10 right-16 h-20 w-20 rounded-full bg-white/15" aria-hidden />
-        <span className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-[20px] bg-white/20 text-4xl" aria-hidden>
-          🎮
-        </span>
-        <span className="relative flex min-w-0 grow flex-col items-start gap-1">
-          <span className="font-tg-display text-[28px] font-bold leading-none">SMART</span>
-          {waiting ? (
-            <>
-              <span className="line-clamp-1 text-[15px] font-extrabold">{waiting.title}</span>
-              <span className="mt-1 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">
-                {waiting.play ? 'Davom ettirish ▶' : 'Oʻynash ▶'}
-              </span>
-            </>
-          ) : (
-            <span className="text-sm font-bold text-tg-grape-soft">
-              {games.isLoading ? 'Yuklanmoqda…' : 'Ustoz yangi oʻyin yuborganda shu yerda chiqadi'}
-            </span>
-          )}
-        </span>
-      </Link>
-
-      {list.map((game) => (
-        <Link
-          key={game.id}
-          to={`/student/smart/${game.id}`}
-          className="flex items-center gap-3 rounded-[22px] border-2 border-tg-line bg-white p-3.5 active:scale-[0.99]"
-        >
-          <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-2xl bg-tg-grape-soft text-2xl" aria-hidden>
-            {game.kind === 'VOCABULARY' ? '🔤' : '🧠'}
-          </span>
-          <div className="flex min-w-0 grow flex-col items-start gap-1.5">
-            <span className="w-full truncate text-base font-extrabold">{game.title}</span>
-            <SmartStatus game={game} />
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-tg-faint" strokeWidth={2.5} />
-        </Link>
-      ))}
-    </Section>
-  )
-}
-
-/**
- * Har kungi mashq: practice that is always there and worth no points -- Kunlik 5 for a streak,
- * Takrorlash for what was got wrong, Juftini top for fun.
- */
-function PracticeSection() {
+function GamesCard() {
+  const smart = useQuery({ queryKey: ['mini', 'smart-games'], queryFn: miniApi.smartGames })
   const practice = useQuery({ queryKey: ['mini', 'practice'], queryFn: miniApi.practice })
+  const fresh = (smart.data ?? []).filter((g) => g.isOpen && !g.play?.completed).length
   const p = practice.data
 
-  return (
-    <Section title="Har kungi mashq">
-      <Link
-        to="/student/practice/daily"
-        className="relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-linear-to-br from-tg-orange via-tg-cherry to-tg-grape-2 p-5 text-white active:scale-[0.99]"
-      >
-        <span className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-tg-sun/30" aria-hidden />
-        <span className="relative flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-[20px] bg-white/20" aria-hidden>
-          <span className={`text-3xl leading-none ${p && p.streak > 0 ? 'smart-flicker' : 'grayscale'}`}>🔥</span>
-          <span className="font-tg-display text-[15px] font-bold leading-none">{p?.streak ?? 0}</span>
-        </span>
-        <span className="relative flex min-w-0 grow flex-col items-start gap-1">
-          <span className="font-tg-display text-[26px] font-bold leading-none">Kunlik 5</span>
-          <span className="text-sm font-bold text-white/85">
-            {p?.doneToday ? 'Bugungisi bajarildi ✓ — yana oʻynasa ham boʻladi' : '5 ta savol · 1 daqiqa'}
-          </span>
-          {!p?.doneToday && (
-            <span className="mt-1 rounded-full bg-tg-sun px-3 py-1 text-[13px] font-extrabold text-tg-ink">
-              {p && p.streak > 0 ? `Olovni oʻchirma! ▶` : 'Boshlash ▶'}
-            </span>
-          )}
-        </span>
-      </Link>
+  const news = [
+    fresh > 0 && `🏆 ${fresh} ta yangi SMART`,
+    p && !p.doneToday && (p.streak > 0 ? `🔥 ${p.streak} kun — bugungisi qoldi` : '🔥 Kunlik 5 kutmoqda'),
+    p && p.dueCount > 0 && `🧠 ${p.dueCount} ta takrorlash`,
+  ].filter(Boolean) as string[]
 
-      <div className="grid grid-cols-2 gap-3">
-        <Link to="/student/practice/review" className="relative flex flex-col gap-1.5 rounded-[24px] border-2 border-tg-line bg-white p-4 active:scale-[0.99]">
-          {p && p.dueCount > 0 && (
-            <span className="absolute right-3 top-3 rounded-full bg-tg-cherry px-2 py-0.5 text-[12px] font-extrabold text-white">{p.dueCount}</span>
-          )}
-          <span className="text-3xl" aria-hidden>
-            🧠
-          </span>
-          <span className="font-tg-display text-[19px] font-semibold leading-tight">Takrorlash</span>
-          <span className="text-[13px] font-bold text-tg-muted">
-            {!p ? ' ' : p.dueCount > 0 ? `${p.dueCount} ta kutmoqda` : p.masteredCount > 0 ? `${p.masteredCount} ta oʻrganildi` : 'Xatolaring shu yerda'}
-          </span>
-        </Link>
-        <Link to="/student/practice/match" className="flex flex-col gap-1.5 rounded-[24px] border-2 border-tg-line bg-white p-4 active:scale-[0.99]">
-          <span className="text-3xl" aria-hidden>
-            🃏
-          </span>
-          <span className="font-tg-display text-[19px] font-semibold leading-tight">Juftini top</span>
-          <span className="text-[13px] font-bold text-tg-muted">{p ? `${p.wordCount} ta soʻzdan` : ' '}</span>
-        </Link>
+  return (
+    <Link to="/student/games" className="smart-lobby relative flex flex-col gap-3 overflow-hidden rounded-[28px] p-5 text-white active:scale-[0.99]">
+      <span className="smart-drift pointer-events-none absolute right-4 top-3 text-4xl text-tg-sun/60" aria-hidden>
+        ◆
+      </span>
+      <span className="smart-drift pointer-events-none absolute bottom-3 right-20 text-3xl text-tg-cherry/60" style={{ animationDelay: '-3s' }} aria-hidden>
+        ▲
+      </span>
+      <div className="relative flex items-center gap-3">
+        <span className="smart-bob text-[44px] leading-none" aria-hidden>
+          🎮
+        </span>
+        <div className="flex flex-col">
+          <span className="font-tg-display text-[30px] font-bold leading-none">Oʻyinlar</span>
+          <span className="text-[13px] font-bold text-white/80">SMART · Kunlik 5 · Takrorlash · Juftini top</span>
+        </div>
       </div>
-    </Section>
+      {news.length > 0 && (
+        <div className="relative flex flex-wrap gap-1.5">
+          {news.map((n) => (
+            <span key={n} className="rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-extrabold">
+              {n}
+            </span>
+          ))}
+        </div>
+      )}
+      <span className="relative self-start rounded-full bg-tg-sun px-4 py-1.5 text-[15px] font-extrabold text-tg-ink">Oʻynash ▶</span>
+    </Link>
   )
 }

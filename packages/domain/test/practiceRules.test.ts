@@ -85,10 +85,11 @@ describe('pickWords', () => {
     { word: 'bear', translation: 'ayiq' },
   ]
 
-  it('takes a few of the group’s own words and tops up from the pack', () => {
+  it('takes the group’s own words first and tops up from the pack', () => {
     const words = pickWords(own, WORD_PACKS.elementary, 5, seeded(3))
     expect(words).toHaveLength(5)
-    expect(words.filter((w) => own.includes(w))).toHaveLength(3)
+    expect(words.filter((w) => own.includes(w))).toHaveLength(4)
+    expect(pickWords(own, WORD_PACKS.elementary, 3, seeded(3)).every((w) => own.includes(w))).toBe(true)
   })
 
   it('leaves out the words asked to skip', () => {

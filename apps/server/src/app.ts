@@ -19,6 +19,7 @@ import { absenceRoutes, type AbsenceNotifier } from './routes/absences'
 import { pointRoutes } from './routes/points'
 import { quizRoutes, type QuizNotifier } from './routes/quizzes'
 import { smartGameRoutes, type SmartNotifier } from './routes/smartGames'
+import { groupWordRoutes } from './routes/groupWords'
 import { miniAppRoutes } from './routes/miniApp'
 import { conversationRoutes, type ChatNotifier } from './routes/conversations'
 import { scheduleRoutes, type LessonChangeNotifier } from './routes/schedule'
@@ -79,6 +80,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(pointRoutes)
   await app.register(quizRoutes, { notifier: options.quizNotifier })
   await app.register(smartGameRoutes, { notifier: options.smartNotifier })
+  await app.register(groupWordRoutes)
   await app.register(scheduleRoutes, { notifier: options.lessonChangeNotifier })
   await app.register(conversationRoutes, { notifier: options.chatNotifier })
   await app.register(homeworkSubmissionRoutes, {

@@ -91,11 +91,21 @@ function tryPlay() {
 /** The lobby tune's volume: full in the SMART lobby, softer under the practice games. */
 let lobbyVolume = 1
 
+/** A screen that played the lobby tune has closed: stop soon, unless the next screen wants it too. */
+let releaseTimer: number | undefined
+
 function start(url: string, loop: boolean, atSeconds = 0, volume = 1) {
   const a = element()
+  window.clearTimeout(releaseTimer)
   window.clearInterval(fadeTimer)
   a.volume = volume
-  if (a.src !== new URL(url, window.location.href).href) a.src = url
+  const same = a.src === new URL(url, window.location.href).href
+  // The same tune already looping (moving from the games lobby into a game): it just carries on.
+  if (same && loop && a.loop && !a.paused) {
+    set({ playing: true })
+    return
+  }
+  if (!same) a.src = url
   a.loop = loop
   const seek = () => {
     try {
@@ -124,8 +134,15 @@ export const smartMusic = {
     start(questionTrackUrl(seconds, index), false, Math.max(0, elapsedMs) / 1000)
   },
 
+  /** The screen that wanted the lobby tune is gone: it stops unless the next screen asks for it at once. */
+  release() {
+    window.clearTimeout(releaseTimer)
+    releaseTimer = window.setTimeout(() => smartMusic.stop(), 200)
+  },
+
   /** Quiets down and stops (phones that ignore volume just stop at the end). */
   stop(fadeMs = 350) {
+    window.clearTimeout(releaseTimer)
     const a = audio
     set({ playing: false, blocked: false })
     if (!a || a.paused) return

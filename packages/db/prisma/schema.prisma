@@ -342,6 +342,7 @@ model Group {
   homeworkImages    HomeworkImage[]
   announcements     AnnouncementGroup[]
   smartGames        SmartGame[]
+  words             GroupWord[]
 
   @@map("groups")
 }
@@ -1105,4 +1106,20 @@ model PracticeDay {
 
   @@id([studentId, day])
   @@map("practice_days")
+}
+
+// A group's own word list, kept by its teacher (the group's "Soʻzlar" tab): the words its students
+// practise first in Kunlik 5, Takrorlash and Juftini top, ahead of the level's built-in pack.
+model GroupWord {
+  id          String   @id @default(cuid())
+  groupId     String
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  // "word:apple=olma" (lower-cased) -- so a pair is on the list once.
+  key         String
+  word        String
+  translation String
+  createdAt   DateTime @default(now())
+
+  @@unique([groupId, key])
+  @@map("group_words")
 }

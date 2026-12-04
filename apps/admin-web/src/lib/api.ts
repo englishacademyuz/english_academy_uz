@@ -36,6 +36,9 @@ import type {
   QuizInput,
   QuizSummary,
   SmartGameDetail,
+  GroupWord,
+  GroupWordList,
+  SmartWord,
   SmartGameInput,
   SmartGameSummary,
   Student,
@@ -323,6 +326,14 @@ export const smartGames = {
   send: (id: string, deadline: string) =>
     post<{ id: string; notifiedChats: number }>(`/smart-games/${id}/send`, { deadline }),
   close: (id: string) => post<SmartGameDetail>(`/smart-games/${id}/close`),
+}
+
+/** A group's own word list -- practised by its students ahead of the level's pack. */
+export const groupWords = {
+  list: (groupId: string) => get<GroupWordList>(`/groups/${groupId}/words`),
+  add: (groupId: string, words: SmartWord[]) => post<{ added: number; skipped: number }>(`/groups/${groupId}/words`, { words }),
+  update: (id: string, word: SmartWord) => put<GroupWord>(`/group-words/${id}`, word),
+  remove: (groupId: string, ids: string[]) => post<{ deleted: number }>(`/groups/${groupId}/words/delete`, { ids }),
 }
 
 /** Object URLs of homework photos, voice notes and videos already fetched this session, by path -- they never change. */

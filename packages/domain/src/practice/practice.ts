@@ -18,8 +18,8 @@ import {
 import { WORD_PACKS, packForLevel } from './wordPacks'
 
 /**
- * Practice for one student, from their word bank: the words of their group's finished SMART word
- * games plus their level's built-in pack, and the review cards made from what they got wrong.
+ * Practice for one student, from their word bank: their group's word list (kept by the teacher)
+ * and the words of its finished SMART word games, then their level's built-in pack, and the review cards made from what they got wrong.
  * Nothing here is worth points -- it never touches the ledger -- so answers are checked on the
  * phone and only the results come back.
  */
@@ -30,7 +30,7 @@ const closed = (now: Date) => ({ status: 'SENT' as const, OR: [{ deadline: null 
 export type WordBank = { own: SmartWord[]; pack: SmartWord[] }
 
 /**
- * The words this student practises with. A SMART word game's words join once it's over, or once
+ * The words this student practises with: the group's list first. A SMART word game's words join once it's over, or once
  * they have played it -- not before, so nobody gets to rehearse an open game ahead of the group.
  */
 export async function studentWordBank(studentId: string, now = new Date()): Promise<WordBank> {
@@ -40,6 +40,7 @@ export async function studentWordBank(studentId: string, now = new Date()): Prom
       group: {
         select: {
           level: { select: { name: true } },
+          words: { select: { word: true, translation: true } },
           smartGames: {
             where: { kind: 'VOCABULARY', status: 'SENT', OR: [{ deadline: { lte: now } }, { plays: { some: { studentId, completedAt: { not: null } } } }] },
             select: { words: true },
@@ -49,7 +50,10 @@ export async function studentWordBank(studentId: string, now = new Date()): Prom
       },
     },
   })
-  const own = enrollments.flatMap((e) => e.group.smartGames.flatMap((g) => (Array.isArray(g.words) ? (g.words as SmartWord[]) : [])))
+  const own = enrollments.flatMap((e) => [
+    ...e.group.words,
+    ...e.group.smartGames.flatMap((g) => (Array.isArray(g.words) ? (g.words as SmartWord[]) : [])),
+  ])
   const packs = new Set(enrollments.map((e) => packForLevel(e.group.level.name)))
   if (packs.size === 0) packs.add('elementary')
   return { own: uniqueWords(own), pack: uniqueWords([...packs].flatMap((p) => WORD_PACKS[p])) }

@@ -503,3 +503,7 @@ export type SmartGameDetail = Omit<SmartGameSummary, 'questionCount' | 'playedCo
   questions: QuizDetail['questions']
   results: SmartResultRow[]
 }
+
+/** A word on a group's own list (its "Soʻzlar" tab). */
+export type GroupWord = { id: string; word: string; translation: string; createdAt: string }
+export type GroupWordList = { words: GroupWord[]; fromSmart: SmartWord[] }

@@ -15,7 +15,7 @@ import type { PracticeQuestion, PracticeResult, PracticeWord } from '../types'
  * Answers are checked here on the phone; only the results go back.
  */
 
-const back = { to: '/student/quizzes', label: 'Mashq' }
+const back = { to: '/student/games', label: 'Oʻyinlar' }
 const RIGHT_PAUSE_MS = 900
 /** The lobby tunes play under the games, a little softer than in the SMART lobby. */
 const BACKGROUND_VOLUME = 0.6
@@ -120,7 +120,7 @@ export function ReviewPage() {
               : 'Test yoki SMART oʻyinda xato qilgan savollaring shu yerga keladi — toki ularni oʻrganib olguningcha.'}
           </p>
         </section>
-        <BigButton onClick={() => navigate('/student/quizzes')}>Mashqqa qaytish</BigButton>
+        <BigButton onClick={() => navigate('/student/games')}>Oʻyinlarga qaytish</BigButton>
       </Screen>
     )
   }
@@ -190,7 +190,7 @@ function QuestionRunner({
   return (
     <div className="flex min-h-screen flex-col gap-4 bg-tg-cream px-[18px] pb-8 pt-4">
       <div className="flex items-center gap-3">
-        <Link to="/student/quizzes" aria-label="Yopish" className="flex h-10 w-10 items-center justify-center rounded-full bg-tg-sand text-tg-ink">
+        <Link to="/student/games" aria-label="Yopish" className="flex h-10 w-10 items-center justify-center rounded-full bg-tg-sand text-tg-ink">
           <X className="h-5 w-5" strokeWidth={2.75} />
         </Link>
         <div className="flex grow gap-1.5" aria-hidden>
@@ -338,7 +338,7 @@ function Done({
           Yana takrorlash
         </BigButton>
       )}
-      <BigButton onClick={() => navigate('/student/quizzes')}>Mashqqa qaytish</BigButton>
+      <BigButton onClick={() => navigate('/student/games')}>Oʻyinlarga qaytish</BigButton>
     </Screen>
   )
 }
@@ -446,7 +446,7 @@ function MatchBoard({ pairs, onAgain }: { pairs: PracticeWord[]; onAgain: () => 
     <div className="flex min-h-screen flex-col gap-4 bg-tg-cream px-[18px] pb-8 pt-4">
       {done && <Confetti />}
       <div className="flex items-center gap-3">
-        <Link to="/student/quizzes" aria-label="Yopish" className="flex h-10 w-10 items-center justify-center rounded-full bg-tg-sand text-tg-ink">
+        <Link to="/student/games" aria-label="Yopish" className="flex h-10 w-10 items-center justify-center rounded-full bg-tg-sand text-tg-ink">
           <X className="h-5 w-5" strokeWidth={2.75} />
         </Link>
         <h1 className="grow font-tg-display text-[22px] font-semibold">Juftini top</h1>

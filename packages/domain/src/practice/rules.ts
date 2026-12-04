@@ -15,8 +15,6 @@ export const DAILY_SIZE = 5
 export const DAILY_FROM_REVIEW = 2
 export const REVIEW_SESSION_SIZE = 10
 export const MATCH_PAIRS = 6
-/** At most this many of the matching pairs come from the group's own words, the rest from the level's pack. */
-const OWN_WORDS_IN_SET = 3
 const WRONG_OPTIONS = 3
 const DAY_MS = 86_400_000
 
@@ -103,10 +101,13 @@ export function cardQuestion(
   return { cardId: card.id, word: null, label: 'Toʻgʻri javobni tanla', prompt: card.prompt, options: shuffle(card.options, random), answer: card.answer }
 }
 
-/** `count` words for a game: a few of the group's own first, topped up from the level's pack. */
+/**
+ * `count` words for a game: the group's own (the teacher's list, its word games) first, topped up
+ * from the level's pack when the group has too few.
+ */
 export function pickWords(own: SmartWord[], pack: SmartWord[], count: number, random: () => number, skip: Set<string> = new Set()): SmartWord[] {
   const fresh = (words: SmartWord[]) => shuffle(words.filter((w) => !skip.has(wordKey(w))), random)
-  const mine = fresh(own).slice(0, Math.min(OWN_WORDS_IN_SET, count))
+  const mine = fresh(own).slice(0, count)
   const taken = new Set(mine.map(wordKey))
   const rest = fresh(pack).filter((w) => !taken.has(wordKey(w)))
   return [...mine, ...rest].slice(0, count)

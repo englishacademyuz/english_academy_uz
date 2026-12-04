@@ -8,10 +8,12 @@ SMART games and tests are made by a teacher and are worth points. Students also 
 
 **A word bank, not teacher content.** Each student practises from a bank built from two sources:
 
-- **The group's own words.** These come from SMART word games. A game's words join the bank once the game is over, or once this student has played it. Before that, nobody can rehearse a game the group is still playing.
+- **The group's own words.** A teacher may keep a word list for the group in its "Soʻzlar" tab (`GroupWord`). It can be pasted from an AI's answer, typed in one by one, or taken over from the group's SMART word games. Further words come from SMART word games. A game's words join the bank once the game is over, or once this student has played it. Before that, nobody can rehearse a game the group is still playing.
 - **A built-in pack for the group's level.** There are four packs, in `packages/domain/src/practice/wordPacks.ts`. A level is matched to a pack by its name.
 
-So a brand-new group has words on day one, and the bank grows with every word game the teacher sends.
+So a brand-new group has words on day one, and the bank grows with every word game the teacher sends. A game round takes the group's own words first and tops up from the pack only when the group has too few.
+
+**One lobby for every game.** In the Mini App, SMART and the practice games share one "Oʻyinlar" lobby, and the lobby tune plays there. The tune carries on into a game without starting over.
 
 **Mistakes become review cards (Leitner).** Two kinds of mistake become a `ReviewCard`, once each:
 

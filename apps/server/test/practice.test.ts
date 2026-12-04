@@ -126,6 +126,40 @@ describe('Practice', () => {
     expect((await prisma.reviewCard.findUniqueOrThrow({ where: { id: bear.cardId! } })).box).toBe(1)
   })
 
+  it('lets the teacher keep a word list for the group, practised ahead of the pack', async () => {
+    const { group, cookie } = await linkedStudent()
+    const teacher = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, payload })
+
+    const added = await teacher('POST', `/groups/${group.id}/words`, { words: [...WORDS, { word: ' Lion ', translation: 'Sher' }] })
+    expect(added.json()).toEqual({ added: 4, skipped: 1 })
+
+    // A SMART word game's words are offered to take over, minus those already listed.
+    await teacher('POST', `/groups/${group.id}/smart-games`, {
+      kind: 'VOCABULARY',
+      title: 'Farm',
+      maxPoints: 5,
+      secondsPerQuestion: 10,
+      words: [WORDS[0], { word: 'goat', translation: 'echki' }, { word: 'duck', translation: 'oʻrdak' }, { word: 'hen', translation: 'tovuq' }],
+    })
+    const list = (await teacher('GET', `/groups/${group.id}/words`)).json()
+    expect(list.words).toHaveLength(4)
+    expect(list.fromSmart.map((w: { word: string }) => w.word).sort()).toEqual(['duck', 'goat', 'hen'])
+
+    const wolf = list.words.find((w: { word: string }) => w.word === 'wolf')
+    expect((await teacher('PUT', `/group-words/${wolf.id}`, { word: 'wolf', translation: 'boʻri (yovvoyi)' })).json().translation).toBe('boʻri (yovvoyi)')
+    const bear = list.words.find((w: { word: string }) => w.word === 'bear')
+    expect((await teacher('PUT', `/group-words/${wolf.id}`, { word: 'bear', translation: 'ayiq' })).statusCode).toBe(409)
+    expect((await teacher('POST', `/groups/${group.id}/words/delete`, { ids: [bear.id] })).json()).toEqual({ deleted: 1 })
+
+    // The student's games now come from those words first.
+    const match = (await get('/student/practice/match')).json()
+    const listed = ['lion', 'tiger', 'wolf']
+    expect(match.pairs.filter((p: { word: string }) => listed.includes(p.word))).toHaveLength(3)
+
+    // Staff only.
+    expect((await app.inject({ method: 'GET', url: `/groups/${group.id}/words` })).statusCode).toBe(401)
+  })
+
   it('never touches another student’s cards', async () => {
     const { student } = await linkedStudent()
     const other = await prisma.student.create({ data: { firstName: 'Other', lastName: 'Kid', dob: new Date('2015-01-01') } })

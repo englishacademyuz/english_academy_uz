@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { BookOpen, Brain, Camera, Clock, Gamepad2, Pencil, Trash2, Users } from 'lucide-react'
+import { BookOpen, Brain, Camera, Clock, Gamepad2, Languages, Pencil, Trash2, Users } from 'lucide-react'
 import { groups as groupsApi, homeworkSubmissions as submissionsApi } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { dayLabel } from '../lib/format'
@@ -13,11 +13,12 @@ import { RecentSessionsCard } from '../components/group/RecentSessionsCard'
 import { StudentsTab } from '../components/group/StudentsTab'
 import { QuizTab } from '../components/group/QuizTab'
 import { SmartTab } from '../components/group/SmartTab'
+import { WordsTab } from '../components/group/WordsTab'
 import { HomeworkTab } from '../components/homework/HomeworkTab'
 import { DeleteGroupModal, GroupFormModal, WEEKDAYS } from '../components/group/GroupFormModal'
 import { UpcomingChanges } from '../components/group/UpcomingChanges'
 
-type GroupViewTab = 'lesson' | 'students' | 'quizzes' | 'smart' | 'homework'
+type GroupViewTab = 'lesson' | 'students' | 'quizzes' | 'smart' | 'words' | 'homework'
 
 export function GroupDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -121,6 +122,7 @@ export function GroupDetailPage() {
             { key: 'students' as const, label: "Oʻquvchilar", icon: Users },
             { key: 'quizzes' as const, label: 'Testlar', icon: Brain },
             { key: 'smart' as const, label: 'SMART', icon: Gamepad2 },
+            { key: 'words' as const, label: 'Soʻzlar', icon: Languages },
             // Only for groups that take homework through the platform.
             ...(takesHomework
               ? [{ key: 'homework' as const, label: waiting ? `Uyga vazifalar (${waiting})` : 'Uyga vazifalar', icon: Camera }]
@@ -140,6 +142,8 @@ export function GroupDetailPage() {
         <StudentsTab group={group} initialDate={deepLinkDate} />
       ) : tab === 'smart' ? (
         <SmartTab group={group} />
+      ) : tab === 'words' ? (
+        <WordsTab group={group} />
       ) : tab === 'homework' && takesHomework ? (
         <HomeworkTab group={group} />
       ) : (

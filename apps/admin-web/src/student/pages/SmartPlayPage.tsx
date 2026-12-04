@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ChevronLeft } from 'lucide-react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { MiniApiError, miniApi } from '../api'
 import { BigButton, ErrorState, Loading, Screen } from '../components/kit'
 import { formatDateTime } from '../format'
-import { MusicPicker, SoundToggle, useBackgroundMusic } from '../components/MusicControls'
+import { GameLobby } from '../components/GameLobby'
+import { SoundToggle } from '../components/MusicControls'
 import { smartMusic, useSmartMusic } from '../smartMusic'
 import { haptic } from '../telegram'
 import type { MiniSmartGame, SmartAnswerResult, SmartPlayResult, SmartPlayState } from '../types'
@@ -37,6 +37,8 @@ const TILES = [
 ]
 
 const FEEDBACK_MS = 1900
+/** Where a SMART game leads back to: the list of SMART games, in the games lobby. */
+const SMART_LIST = { to: '/student/games/smart', label: 'SMART' }
 
 export function SmartPlayPage() {
   const { id = '' } = useParams<{ id: string }>()
@@ -73,8 +75,8 @@ export function SmartPlayPage() {
     },
   })
 
-  // Leaving the game silences it.
-  useEffect(() => () => smartMusic.stop(0), [])
+  // Leaving the game silences it -- unless it's back to the games lobby, whose tune carries on.
+  useEffect(() => () => smartMusic.release(), [])
 
   // A finished game opens straight on its result; one left mid-way skips the countdown.
   const played = game?.play
@@ -104,7 +106,7 @@ export function SmartPlayPage() {
     return () => window.clearTimeout(timer)
   }, [phase, nextPlay])
 
-  const back = { to: '/student/quizzes', label: 'Mashq' }
+  const back = SMART_LIST
   const failure = start.error ?? next.error ?? (answer.error instanceof MiniApiError && answer.error.statusCode === 409 ? null : answer.error)
 
   if (games.isLoading) return <Loading />
@@ -128,7 +130,7 @@ export function SmartPlayPage() {
     return <QuestionView key={phase.q.question.id} q={phase.q} busy={answer.isPending} onAnswer={(optionId) => answer.mutate({ q: phase.q, optionId })} />
   }
   if (phase.kind === 'feedback') return <Feedback {...phase} onNext={() => next.mutate(phase.q.playId)} />
-  if (phase.kind === 'finished') return <Finished result={phase.result} onDone={() => navigate('/student/quizzes')} />
+  if (phase.kind === 'finished') return <Finished result={phase.result} onDone={() => navigate(SMART_LIST.to)} />
   if (played || start.isPending) return <Loading />
 
   return (
@@ -144,43 +146,12 @@ export function SmartPlayPage() {
   )
 }
 
-/** The answer shapes, drifting about the lobby. */
-const LOBBY_SHAPES = [
-  { shape: '▲', className: 'left-[6%] top-[14%] text-5xl text-tg-cherry/70', delay: '0s' },
-  { shape: '◆', className: 'right-[8%] top-[30%] text-4xl text-tg-sun/70', delay: '-2s' },
-  { shape: '●', className: 'left-[12%] top-[58%] text-4xl text-tg-leaf/70', delay: '-4s' },
-  { shape: '■', className: 'right-[14%] top-[66%] text-5xl text-white/25', delay: '-6s' },
-  { shape: '★', className: 'left-[44%] top-[6%] text-3xl text-white/30', delay: '-3s' },
-  { shape: '♥', className: 'right-[30%] bottom-[8%] text-3xl text-tg-orange/60', delay: '-5s' },
-]
-
 /** Before the game: what it is, the music (the child picks the tune), and one big "ready". */
 function Lobby({ game, onReady }: { game: MiniSmartGame; onReady: () => void }) {
   const music = useSmartMusic()
-  // The lobby tune plays while the lobby is open -- or, where the phone wants a tap first, from the first tap.
-  useBackgroundMusic(game.isOpen)
 
   return (
-    <div className="smart-lobby relative flex min-h-screen flex-col overflow-hidden px-[18px] pb-8 pt-4 text-white">
-      {LOBBY_SHAPES.map((s) => (
-        <span
-          key={s.shape}
-          className={`smart-drift pointer-events-none absolute select-none ${s.className}`}
-          style={{ animationDelay: s.delay }}
-          aria-hidden
-        >
-          {s.shape}
-        </span>
-      ))}
-
-      <div className="relative flex items-center justify-between gap-2">
-        <Link to="/student/quizzes" className="flex min-h-11 items-center gap-1 text-base font-extrabold text-white/90">
-          <ChevronLeft className="h-[22px] w-[22px]" strokeWidth={2.5} />
-          Mashq
-        </Link>
-        {game.isOpen && <MusicPicker />}
-      </div>
-
+    <GameLobby back={SMART_LIST}>
       <div className="relative flex grow flex-col items-center justify-center gap-4 py-6 text-center">
         <span className="smart-bob text-[76px] leading-none drop-shadow-lg" aria-hidden>
           🎮
@@ -218,7 +189,7 @@ function Lobby({ game, onReady }: { game: MiniSmartGame; onReady: () => void }) 
           <p className="rounded-[18px] bg-white/15 px-4 py-3 text-center text-[15px] font-bold">Bu oʻyin yopilgan.</p>
         )}
       </div>
-    </div>
+    </GameLobby>
   )
 }
 
@@ -500,7 +471,7 @@ function Finished({ result, onDone }: { result: SmartPlayResult; onDone: () => v
         <p className="text-center text-[13px] font-bold text-tg-muted">Toʻgʻri javoblar oʻyin yopilgach shu yerda chiqadi.</p>
       )}
 
-      <BigButton onClick={onDone}>Mashqqa qaytish</BigButton>
+      <BigButton onClick={onDone}>Oʻyinlarga qaytish</BigButton>
     </Screen>
   )
 }
