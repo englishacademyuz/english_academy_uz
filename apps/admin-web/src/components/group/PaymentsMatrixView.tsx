@@ -4,41 +4,69 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { calendarDayOf, daysBetween, paymentDay, tashkentToday, toStoredDate } from '@tashkurgan/shared/billing'
 import { payments as paymentsApi } from '../../lib/api'
 import { formatDayMonth, formatMoney, paymentCountdownLabel, paymentCountdownTone, paymentStatusLabel, paymentStatusTone } from '../../lib/format'
-import type { Group, Payment } from '../../lib/types'
+import type { AccountingSummary, Group, Payment } from '../../lib/types'
 import { Badge, ColumnLabel, Spinner } from '../ui'
 import { DetailMatrix, type MatrixColumn } from './DetailMatrix'
 import { MonthNavHeader } from './MonthNavHeader'
 import { PaymentModal } from '../shared/PaymentModal'
 
-/** The month's money for this group in one line: collected of expected, and what's still missing. */
-function GroupMonthSummary({ groupId, year, month }: { groupId: string; year: number; month: number }) {
+/** The month's money for this group, as a query: collected of expected, and what's still missing. */
+function useGroupMonthSummary(groupId: string, year: number, month: number) {
   const query = useQuery({
     queryKey: ['accounting', year, month, groupId],
     queryFn: () => paymentsApi.accounting(year, month, groupId),
   })
   const s = query.data?.summary
-  if (!s || s.students === 0) return null
-  const share = s.expected > 0 ? Math.round((s.collected / s.expected) * 100) : 0
+  return s && s.students > 0 ? s : null
+}
 
+/** How many students paid, part-paid, didn't pay, or aren't due yet -- small coloured counters. */
+function PaymentCounts({ summary }: { summary: AccountingSummary }) {
+  const items = [
+    { n: summary.paid, label: 'toʻlagan', dot: 'bg-emerald-500' },
+    { n: summary.partial, label: 'qisman', dot: 'bg-amber-400' },
+    { n: summary.unpaid, label: 'toʻlamagan', dot: 'bg-red-500' },
+    { n: summary.upcoming, label: 'kutilmoqda', dot: 'bg-slate-300 dark:bg-slate-600' },
+  ].filter((i) => i.n > 0)
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-b border-slate-200 px-4 py-2.5 text-xs dark:border-slate-800">
-      <span className="text-slate-500 dark:text-slate-400">
-        Tushdi{' '}
-        <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(s.collected)}</span>
-        {' / '}
-        <span className="tabular-nums">{formatMoney(s.expected)}</span> ({share}%)
-      </span>
-      {s.missing > 0 && (
-        <span className="text-slate-500 dark:text-slate-400">
-          Yetishmayapti <span className="font-semibold tabular-nums text-red-600 dark:text-red-400">{formatMoney(s.missing)}</span>
+    <span className="flex items-center gap-2.5">
+      {items.map((i) => (
+        <span key={i.label} title={`${i.n} ${i.label}`} className="inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+          <span className={`h-2 w-2 rounded-full ${i.dot}`} />
+          {i.n}
         </span>
-      )}
-      <span className="text-slate-500 dark:text-slate-400">
-        {s.paid} toʻlagan · {s.partial} qisman · {s.unpaid} toʻlamagan{s.upcoming > 0 && ` · ${s.upcoming} kutilmoqda`}
+      ))}
+    </span>
+  )
+}
+
+/** Collected of expected as a bar, in the column header -- the same height as the roster's, so rows stay level. */
+function CollectedBar({ summary }: { summary: AccountingSummary | null }) {
+  if (!summary) return <ColumnLabel>Holati</ColumnLabel>
+  const share = summary.expected > 0 ? Math.min(100, Math.round((summary.collected / summary.expected) * 100)) : 0
+  const fill = share >= 90 ? 'from-emerald-400 to-emerald-500' : share >= 50 ? 'from-amber-300 to-amber-500' : 'from-rose-400 to-red-500'
+  const pill =
+    share >= 90
+      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'
+      : share >= 50
+        ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300'
+        : 'bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300'
+  return (
+    <div
+      className="flex w-full min-w-0 items-center gap-2.5 px-1"
+      title={`Tushdi ${formatMoney(summary.collected)} / ${formatMoney(summary.expected)}${summary.missing > 0 ? ` · Yetishmayapti ${formatMoney(summary.missing)}` : ''}`}
+    >
+      <span className="h-2 min-w-16 grow overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+        <span className={`block h-full rounded-full bg-linear-to-r transition-[width] duration-500 ${fill}`} style={{ width: `${share}%` }} />
       </span>
-      <Link to="/accounting" className="ml-auto font-semibold text-brand-600 hover:underline dark:text-brand-400">
-        Moliya →
-      </Link>
+      <span className="shrink-0 text-[11px] text-slate-500 dark:text-slate-400">
+        <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">{formatMoney(summary.collected)}</span>
+        <span className="tabular-nums"> / {formatMoney(summary.expected)}</span>
+      </span>
+      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${pill}`}>{share}%</span>
+      {summary.missing > 0 && (
+        <span className="shrink-0 text-[11px] font-semibold tabular-nums text-red-600 dark:text-red-400">−{formatMoney(summary.missing)}</span>
+      )}
     </div>
   )
 }
@@ -69,6 +97,7 @@ export function PaymentsMatrixView({ group }: { group: Group }) {
   const isCurrentMonth = monthAnchor.year === now.getFullYear() && monthAnchor.month === now.getMonth() + 1
 
   const today = tashkentToday(now)
+  const summary = useGroupMonthSummary(group.id, monthAnchor.year, monthAnchor.month)
 
   function goPrev() {
     setMonthAnchor(({ year, month }) => (month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 }))
@@ -86,12 +115,8 @@ export function PaymentsMatrixView({ group }: { group: Group }) {
       key: 'status',
       grow: true,
       // Each student pays on their own day of the month -- the day they joined.
-      header: (
-        <div className="flex w-full items-center justify-between px-1">
-          <ColumnLabel>Holati</ColumnLabel>
-          <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Toʻlov kuni</span>
-        </div>
-      ),
+      // The bar sums the month up; each cell shows the status and, under it, that student's day.
+      header: <CollectedBar summary={summary} />,
       render: (studentId) => {
         const payment =
           payments.find((p) => p.studentId === studentId && p.year === monthAnchor.year && p.month === monthAnchor.month) ??
@@ -143,7 +168,6 @@ export function PaymentsMatrixView({ group }: { group: Group }) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <GroupMonthSummary groupId={group.id} year={monthAnchor.year} month={monthAnchor.month} />
       {historyQuery.isLoading ? (
         <Spinner />
       ) : (
@@ -151,14 +175,22 @@ export function PaymentsMatrixView({ group }: { group: Group }) {
           roster={roster}
           columns={columns}
           groupHeader={
-            <MonthNavHeader
-              year={monthAnchor.year}
-              month={monthAnchor.month}
-              isCurrentMonth={isCurrentMonth}
-              onPrev={goPrev}
-              onNext={goNext}
-              onCurrent={goCurrent}
-            />
+            <div className="flex items-center justify-between gap-3 px-3">
+              <MonthNavHeader
+                year={monthAnchor.year}
+                month={monthAnchor.month}
+                isCurrentMonth={isCurrentMonth}
+                onPrev={goPrev}
+                onNext={goNext}
+                onCurrent={goCurrent}
+              />
+              <span className="flex items-center gap-3">
+                {summary && <PaymentCounts summary={summary} />}
+                <Link to="/accounting" className="text-[11px] font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                  Moliya →
+                </Link>
+              </span>
+            </div>
           }
         />
       )}
