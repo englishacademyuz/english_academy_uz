@@ -256,7 +256,12 @@ export type GroupChampionMonth = {
   winners: Array<{ student: { id: string; firstName: string; lastName: string }; points: number }>
 }
 export type GroupPaymentEntry = { student: Student; payment: Payment | null }
-export type GroupPaymentHistory = { students: Student[]; payments: Payment[] }
+export type GroupPaymentHistory = {
+  students: Student[]
+  payments: Payment[]
+  /** The reminder button of each student who has one right now (see PaymentReminderButton). */
+  reminders: Record<string, StudentPaymentReminder>
+}
 
 export type QuizStatus = 'DRAFT' | 'SENT'
 

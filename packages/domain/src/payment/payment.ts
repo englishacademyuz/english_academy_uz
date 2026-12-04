@@ -127,12 +127,19 @@ export async function getGroupPaymentHistory(groupId: string) {
   })
   const studentIds = enrollments.map((e) => e.studentId)
 
-  const payments = await prisma.payment.findMany({
-    where: { studentId: { in: studentIds } },
-    orderBy: [{ year: 'asc' }, { month: 'asc' }],
-  })
+  const [payments, reminders] = await Promise.all([
+    prisma.payment.findMany({
+      where: { studentId: { in: studentIds } },
+      orderBy: [{ year: 'asc' }, { month: 'asc' }],
+    }),
+    getPaymentReminders(studentIds),
+  ])
 
-  return { students: enrollments.map((e) => e.student), payments }
+  // Each student's reminder button (see getPaymentReminders), for those who have one right now.
+  const reminderByStudent: Record<string, StudentPaymentReminder> = {}
+  for (const [id, reminder] of reminders) if (reminder) reminderByStudent[id] = reminder
+
+  return { students: enrollments.map((e) => e.student), payments, reminders: reminderByStudent }
 }
 
 export type StudentPaymentReminder = PaymentReminder & {

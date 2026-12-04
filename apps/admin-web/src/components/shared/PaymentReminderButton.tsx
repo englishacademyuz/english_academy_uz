@@ -50,6 +50,7 @@ export function PaymentReminderButton({
       if (notifiedChats === 0) toast.warn('Oʻquvchi Telegram botga ulanmagan — eslatma hech kimga bormadi')
       else notifySuccess(`Eslatma yuborildi (${notifiedChats} ta chat)`)
       queryClient.invalidateQueries({ queryKey: ['students'] })
+      queryClient.invalidateQueries({ queryKey: ['group-payments-history'] })
       queryClient.invalidateQueries({ queryKey: ['student-overview', studentId] })
     },
     onError: (err) => notifyError(err, 'Eslatmani yuborib boʻlmadi'),

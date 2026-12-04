@@ -29,10 +29,6 @@ const navItems = [
   { to: '/subjects', label: "Oʻquv dasturi", icon: BookOpen, end: false, adminOnly: true },
 ]
 
-// The dashboard's week timetable needs seven readable columns, and the student table eight, so those
-// pages get more width than the rest -- the student list uses all of a laptop's screen.
-const PAGE_WIDTH: Record<string, string> = { '/': 'max-w-7xl', '/students': 'max-w-screen-2xl' }
-
 export function Layout() {
   const { pathname } = useLocation()
   const { actor, logout } = useAuth()
@@ -124,7 +120,8 @@ export function Layout() {
 
       {/* pt clears the fixed mobile top bar; pb keeps the chat button from covering the page's last row. */}
       <main className="min-w-0 flex-1 px-4 pb-24 pt-[4.5rem] sm:px-6 lg:px-8 lg:py-8">
-        <div className={`mx-auto ${PAGE_WIDTH[pathname] ?? 'max-w-5xl'}`}>
+        {/* One width for every page: wide enough for the dashboard's week and the student table. */}
+        <div className="mx-auto max-w-7xl">
           <Outlet />
         </div>
       </main>
