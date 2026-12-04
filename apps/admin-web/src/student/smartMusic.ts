@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { smartSecondsFor, type SmartSeconds } from '@tashkurgan/shared'
 
 /**
- * SMART's music: a looping tune in the lobby (the child picks which), then, on every question,
+ * The games' music: the lobby tunes, one after another and round again (the child picks where to
+ * start, or skips to another), then, in a SMART game, on every question
  * a track cut to exactly that question's time -- so the music ends as the clock does. The tracks
  * of one time take turns: question 1 gets the first, question 2 the second, and round again.
  *
@@ -67,6 +68,11 @@ function set(patch: Partial<MusicState>) {
 
 let audio: HTMLAudioElement | null = null
 let fadeTimer: number | undefined
+/** What is on: the lobby tunes (which play on into each other) or a question's track. */
+let mode: 'lobby' | 'question' | null = null
+
+/** The tune after `n`, and after the last one the first again. */
+const nextLobby = (n: number) => (n % LOBBY_TRACKS.length) + 1
 
 function element() {
   if (!audio) {
@@ -74,7 +80,15 @@ function element() {
     audio.preload = 'auto'
     audio.muted = state.muted
     audio.addEventListener('ended', () => {
-      if (!audio?.loop) set({ playing: false })
+      // A lobby tune over: on to the next one (the element is already allowed to play).
+      if (mode === 'lobby' && state.playing) {
+        const n = nextLobby(state.lobby)
+        set({ lobby: n })
+        audio!.src = lobbyUrl(n)
+        tryPlay()
+      } else {
+        set({ playing: false })
+      }
     })
   }
   return audio
@@ -94,19 +108,15 @@ let lobbyVolume = 1
 /** A screen that played the lobby tune has closed: stop soon, unless the next screen wants it too. */
 let releaseTimer: number | undefined
 
-function start(url: string, loop: boolean, atSeconds = 0, volume = 1) {
+function start(url: string, next: 'lobby' | 'question', atSeconds = 0, volume = 1) {
   const a = element()
   window.clearTimeout(releaseTimer)
   window.clearInterval(fadeTimer)
   a.volume = volume
   const same = a.src === new URL(url, window.location.href).href
-  // The same tune already looping (moving from the games lobby into a game): it just carries on.
-  if (same && loop && a.loop && !a.paused) {
-    set({ playing: true })
-    return
-  }
+  mode = next
   if (!same) a.src = url
-  a.loop = loop
+  a.loop = false
   const seek = () => {
     try {
       a.currentTime = atSeconds
@@ -121,17 +131,31 @@ function start(url: string, loop: boolean, atSeconds = 0, volume = 1) {
 }
 
 export const smartMusic = {
-  /** The lobby's tune, looping; `n` switches to another. Also the practice games' background music. */
-  lobby(n = state.lobby, volume = lobbyVolume) {
-    if (n !== state.lobby) save('smart-lobby', String(n))
+  /**
+   * The lobby music (also under the practice games). With no `n` it carries on with whatever lobby
+   * tune is playing -- moving from the games lobby into a game doesn't start it over; `n` is the
+   * child's pick, from which the tunes then follow one another.
+   */
+  lobby(n?: number, volume = lobbyVolume) {
     lobbyVolume = volume
-    set({ lobby: n })
-    start(lobbyUrl(n), true, 0, volume)
+    const a = audio
+    const playingLobby = mode === 'lobby' && !!a && !a.paused
+    if (playingLobby && (n === undefined || n === state.lobby)) {
+      window.clearTimeout(releaseTimer)
+      window.clearInterval(fadeTimer)
+      a.volume = volume
+      set({ playing: true })
+      return
+    }
+    const tune = n ?? state.lobby
+    if (n !== undefined) save('smart-lobby', String(n))
+    set({ lobby: tune })
+    start(lobbyUrl(tune), 'lobby', 0, volume)
   },
 
   /** A question's track, joined `elapsedMs` in when the question was picked up mid-way. */
   question(seconds: number, index: number, elapsedMs = 0) {
-    start(questionTrackUrl(seconds, index), false, Math.max(0, elapsedMs) / 1000)
+    start(questionTrackUrl(seconds, index), 'question', Math.max(0, elapsedMs) / 1000)
   },
 
   /** The screen that wanted the lobby tune is gone: it stops unless the next screen asks for it at once. */

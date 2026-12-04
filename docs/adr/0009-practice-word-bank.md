@@ -13,7 +13,7 @@ SMART games and tests are made by a teacher and are worth points. Students also 
 
 So a brand-new group has words on day one, and the bank grows with every word game the teacher sends. A game round takes the group's own words first and tops up from the pack only when the group has too few.
 
-**One lobby for every game.** In the Mini App, SMART and the practice games share one "Oʻyinlar" lobby, and the lobby tune plays there. The tune carries on into a game without starting over.
+**One lobby for every game.** In the Mini App, SMART and the practice games share one "Oʻyinlar" lobby, and the lobby tune plays there. The tune carries on into a game without starting over. When a tune ends the next one plays, 1 → 2 → 3 → 1, and a student who picks a tune carries on through the others from there.
 
 **Mistakes become review cards (Leitner).** Two kinds of mistake become a `ReviewCard`, once each:
 
