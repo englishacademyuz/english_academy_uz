@@ -17,6 +17,7 @@ import { PaymentReminderButton } from '../components/shared/PaymentReminderButto
 import { StudentFormModal } from '../components/student/StudentFormModal'
 import { DeleteStudentModal } from '../components/student/DeleteStudentModal'
 import { StudentStatusMenu } from '../components/student/StudentStatusMenu'
+import { ProgressChartCard } from '../components/student/ProgressChartCard'
 
 /** A round icon button; its name shows on hover and is read out by screen readers. */
 function IconAction({ label, onClick, danger, children }: { label: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
@@ -115,6 +116,8 @@ export function StudentDetailPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <ProgressChartCard overview={overview} />
+
         <GroupsCard enrollments={overview.enrollments} />
         <PointsCard
           studentId={student.id}
