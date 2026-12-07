@@ -264,6 +264,14 @@ describe('SMART games', () => {
     expect((await studentWordBank(other.id)).own).toEqual([])
   })
 
+  it('takes any whole number of seconds per question, from 3 to 300', async () => {
+    const { group, cookie } = await linkedStudent()
+    const post = (secondsPerQuestion: number) =>
+      app.inject({ method: 'POST', url: `/groups/${group.id}/smart-games`, headers: { cookie }, payload: { ...TEST_GAME, secondsPerQuestion } })
+    for (const ok of [3, 6, 9, 90, 300]) expect((await post(ok)).statusCode).toBe(200)
+    for (const bad of [2, 301, 7.5]) expect((await post(bad)).statusCode).toBe(400)
+  })
+
   it('refuses students from outside the group, and an empty pick', async () => {
     const { group, cookie } = await linkedStudent()
     const stranger = await prisma.student.create({ data: { firstName: 'Vali', lastName: 'B', dob: new Date('2012-01-01') } })

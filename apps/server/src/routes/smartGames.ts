@@ -14,7 +14,7 @@ import {
   updateSmartDraft,
   type Recipient,
 } from '@tashkurgan/domain'
-import { NotFoundError, SMART_SECONDS, isSmartSeconds } from '@tashkurgan/shared'
+import { NotFoundError, SMART_SECONDS_MAX, SMART_SECONDS_MIN, isSmartSeconds } from '@tashkurgan/shared'
 
 export type SmartAnnouncement = {
   gameId: string
@@ -31,7 +31,7 @@ export type SmartNotifier = (recipients: Recipient[], game: SmartAnnouncement) =
 const common = {
   title: z.string().min(1),
   maxPoints: z.number().int().min(0),
-  secondsPerQuestion: z.number().int().refine(isSmartSeconds, { message: `One of ${SMART_SECONDS.join(', ')} seconds` }),
+  secondsPerQuestion: z.number().int().refine(isSmartSeconds, { message: `${SMART_SECONDS_MIN} to ${SMART_SECONDS_MAX} seconds` }),
   // Who it is for: null or left out -- the whole group.
   studentIds: z.array(z.string().min(1)).max(500).nullable().optional(),
 }

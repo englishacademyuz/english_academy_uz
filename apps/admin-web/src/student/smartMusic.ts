@@ -1,11 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { smartSecondsFor, type SmartSeconds } from '@tashkurgan/shared'
+import { smartTrackFor, type SmartTrackSeconds } from '@tashkurgan/shared'
 
 /**
  * The games' music: the lobby tunes, one after another and round again (the child picks where to
- * start, or skips to another), then, in a SMART game, on every question
- * a track cut to exactly that question's time -- so the music ends as the clock does. The tracks
- * of one time take turns: question 1 gets the first, question 2 the second, and round again.
+ * start, or skips to another), then, in a SMART game, on every question a track at least as long
+ * as the question's time: a 20-second question gets the 20-second track, a 12-second one the
+ * 20-second track too (it simply stops at the answer). A question over a minute -- longer than
+ * any track -- plays a lobby tune, on a loop. The tracks of one length take turns: question 1
+ * gets the first, question 2 the second, and round again.
  *
  * One audio element plays everything. Phones only let sound start from a tap, and once a tap
  * has started an element it may go on to play other tracks by itself -- so the lobby's tap
@@ -18,16 +20,18 @@ export const LOBBY_TRACKS = [
   { n: 3, emoji: '👻', label: 'Arvoh' },
 ] as const
 
-const QUESTION_TRACKS: Record<SmartSeconds, number> = { 5: 2, 10: 2, 20: 2, 30: 3, 60: 2 }
+const QUESTION_TRACKS: Record<SmartTrackSeconds, number> = { 5: 2, 10: 2, 20: 2, 30: 3, 60: 2 }
 
 const BASE = `${import.meta.env.BASE_URL}smart-audio/`
 
+const lobbyUrl = (n: number) => `${BASE}lobby-${n}.m4a`
+
 export function questionTrackUrl(seconds: number, index: number) {
-  const frame = smartSecondsFor(seconds)
+  const frame = smartTrackFor(seconds)
+  // Longer than every question track: the lobby tunes, taking turns the same way.
+  if (frame === null) return lobbyUrl((index % LOBBY_TRACKS.length) + 1)
   return `${BASE}q${frame}-${(index % QUESTION_TRACKS[frame]) + 1}.m4a`
 }
-
-const lobbyUrl = (n: number) => `${BASE}lobby-${n}.m4a`
 
 // The child's choices outlive the game; storage may be unavailable, and then they just don't.
 function load(key: string) {
@@ -108,7 +112,7 @@ let lobbyVolume = 1
 /** A screen that played the lobby tune has closed: stop soon, unless the next screen wants it too. */
 let releaseTimer: number | undefined
 
-function start(url: string, next: 'lobby' | 'question', atSeconds = 0, volume = 1) {
+function start(url: string, next: 'lobby' | 'question', atSeconds = 0, volume = 1, loop = false) {
   const a = element()
   window.clearTimeout(releaseTimer)
   window.clearInterval(fadeTimer)
@@ -116,7 +120,7 @@ function start(url: string, next: 'lobby' | 'question', atSeconds = 0, volume = 
   const same = a.src === new URL(url, window.location.href).href
   mode = next
   if (!same) a.src = url
-  a.loop = false
+  a.loop = loop
   const seek = () => {
     try {
       a.currentTime = atSeconds
@@ -155,7 +159,9 @@ export const smartMusic = {
 
   /** A question's track, joined `elapsedMs` in when the question was picked up mid-way. */
   question(seconds: number, index: number, elapsedMs = 0) {
-    start(questionTrackUrl(seconds, index), 'question', Math.max(0, elapsedMs) / 1000)
+    // A lobby tune under a long question loops, should the question outlast it.
+    const long = smartTrackFor(seconds) === null
+    start(questionTrackUrl(seconds, index), 'question', Math.max(0, elapsedMs) / 1000, 1, long)
   },
 
   /** The screen that wanted the lobby tune is gone: it stops unless the next screen asks for it at once. */

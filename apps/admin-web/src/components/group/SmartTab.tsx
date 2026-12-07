@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { SMART_SECONDS, smartSecondsFor } from '@tashkurgan/shared'
+import { SMART_SECONDS, SMART_SECONDS_MAX, SMART_SECONDS_MIN, isSmartSeconds, smartTrackFor } from '@tashkurgan/shared'
 import { Check, ChevronDown, ChevronRight, ClipboardPaste, Pencil, Plus, Send, Sparkles, Square, Trash2, UserCheck, Users } from 'lucide-react'
 import { smartGames as smartApi } from '../../lib/api'
 import { formatDate } from '../../lib/format'
@@ -372,6 +372,15 @@ function SmartDetailPanel({
   )
 }
 
+/** Which music the students hear under a question of this many seconds. */
+function musicHint(seconds: number): string {
+  if (!isSmartSeconds(seconds)) return `Istalgan vaqtni kiriting: ${SMART_SECONDS_MIN} dan ${SMART_SECONDS_MAX} soniyagacha.`
+  const track = smartTrackFor(seconds)
+  if (track === null) return 'Bir daqiqadan uzun savollarda lobby musiqasi chaladi.'
+  if (track === seconds) return `Savol vaqtida ${track} soniyalik musiqa chaladi.`
+  return `Savol vaqtida ${track} soniyalik musiqa chaladi — javob berilganda yoki vaqt tugaganda toʻxtaydi.`
+}
+
 const blankWord = (): SmartWord => ({ word: '', translation: '' })
 const isBlankWord = (w: SmartWord) => !w.word.trim() && !w.translation.trim()
 
@@ -394,8 +403,9 @@ function SmartEditor({
   const [kind, setKind] = useState<SmartGameKind>(game?.kind ?? 'VOCABULARY')
   const [title, setTitle] = useState(game?.title ?? '')
   const [maxPoints, setMaxPoints] = useState(String(game?.maxPoints ?? 20))
-  // Older drafts may hold a time no longer offered: the nearest one that fits is picked.
-  const [seconds, setSeconds] = useState<number>(smartSecondsFor(game?.secondsPerQuestion ?? 20))
+  // Kept as typed, so the field can be cleared and retyped; a quick choice fills it in.
+  const [secondsText, setSecondsText] = useState(String(game?.secondsPerQuestion ?? 20))
+  const seconds = Number(secondsText)
   const [words, setWords] = useState<SmartWord[]>(game?.words?.length ? game.words : [blankWord(), blankWord(), blankWord(), blankWord()])
   const [questions, setQuestions] = useState<QuizQuestionInput[]>(
     game?.kind === 'TEST'
@@ -417,6 +427,9 @@ function SmartEditor({
   function problem(): string | null {
     if (!title.trim()) return 'Oʻyin nomini kiriting'
     if (!Number.isInteger(common.maxPoints) || common.maxPoints < 0) return 'Ball 0 yoki undan katta butun son boʻlsin'
+    if (!secondsText.trim() || !isSmartSeconds(seconds)) {
+      return `Savol vaqti ${SMART_SECONDS_MIN} dan ${SMART_SECONDS_MAX} soniyagacha butun son boʻlsin`
+    }
     if (studentIds && studentIds.length === 0) return 'Kamida bitta oʻquvchini belgilang yoki butun guruhni tanlang'
     if (input.kind === 'VOCABULARY') {
       if (input.words.length < MIN_WORDS) return `Kamida ${MIN_WORDS} ta soʻz kiriting`
@@ -500,14 +513,16 @@ function SmartEditor({
         </div>
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">Har bir savolga vaqt</p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Har bir savolga vaqt">
+          <div className="flex flex-wrap items-center gap-2">
             {SMART_SECONDS.map((s) => (
               <button
                 key={s}
                 type="button"
-                role="radio"
-                aria-checked={seconds === s}
-                onClick={() => setSeconds(s)}
+                aria-pressed={seconds === s}
+                onClick={() => {
+                  setSecondsText(String(s))
+                  setError(null)
+                }}
                 className={`min-w-16 rounded-lg border px-3 py-2 text-sm font-semibold tabular-nums ${
                   seconds === s
                     ? 'border-brand-500 bg-brand-50 text-brand-700 dark:border-brand-400 dark:bg-brand-500/10 dark:text-brand-300'
@@ -517,8 +532,30 @@ function SmartEditor({
                 {s} s
               </button>
             ))}
+            <label className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+              <span className="ml-1">yoki</span>
+              <span className="relative">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={SMART_SECONDS_MIN}
+                  max={SMART_SECONDS_MAX}
+                  step={1}
+                  value={secondsText}
+                  aria-label="Savol vaqti, soniya"
+                  onChange={(e) => {
+                    setSecondsText(e.target.value)
+                    setError(null)
+                  }}
+                  className={`w-24 pr-7 tabular-nums ${
+                    SMART_SECONDS.some((s) => s === seconds) ? '' : 'border-brand-500 ring-1 ring-brand-500 dark:border-brand-400'
+                  }`}
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm">s</span>
+              </span>
+            </label>
           </div>
-          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Har bir vaqtga oʻz musiqasi bor — oʻquvchi savol vaqtida shu musiqani eshitadi.</p>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{musicHint(seconds)}</p>
         </div>
         <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
           Hammasiga darhol toʻgʻri javob bergan oʻquvchi toʻliq ballni oladi, qolganlar — hisobiga mutanosib.
