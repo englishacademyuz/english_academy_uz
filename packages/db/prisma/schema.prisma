@@ -180,7 +180,8 @@ model Student {
   monthlyChampions    MonthlyChampion[]
   conversation        Conversation?
   smartPlays          SmartPlay[]
-  reviewCards         ReviewCard[]
+  smartGames          SmartGameStudent[]
+  reviewCards        ReviewCard[]
   practiceDays        PracticeDay[]
 
   @@index([familyId])
@@ -976,9 +977,24 @@ model SmartGame {
 
   questions SmartQuestion[]
   plays     SmartPlay[]
+  // Who it is for. None: the whole group, as it is at any moment (a student joining later gets
+  // it too). Some: only those students -- a group mixing levels can give each its own words.
+  students  SmartGameStudent[]
 
   @@index([groupId])
   @@map("smart_games")
+}
+
+// A student a SMART game was given to, when the teacher picked students rather than the whole group.
+model SmartGameStudent {
+  gameId    String
+  game      SmartGame @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  studentId String
+  student   Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, studentId])
+  @@index([studentId])
+  @@map("smart_game_students")
 }
 
 model SmartQuestion {

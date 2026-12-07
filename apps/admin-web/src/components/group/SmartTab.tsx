@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { SMART_SECONDS, smartSecondsFor } from '@tashkurgan/shared'
-import { Check, ChevronDown, ChevronRight, ClipboardPaste, Pencil, Plus, Send, Sparkles, Square, Trash2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, ClipboardPaste, Pencil, Plus, Send, Sparkles, Square, Trash2, UserCheck, Users } from 'lucide-react'
 import { smartGames as smartApi } from '../../lib/api'
 import { formatDate } from '../../lib/format'
 import type { ParsedQuizQuestion } from '../../lib/quizText'
@@ -11,6 +11,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Spinner } from '../ui'
 import { QuestionsEditor, blankQuestion, mergeImported, questionsProblem, withoutBlankOptions } from './QuestionsEditor'
 import { QuizImportModal, QuizPromptModal } from './QuizTextModals'
 import { WordsImportModal, WordsPromptModal } from './SmartWordsModals'
+import { SmartStudentPicker, type PickableStudent } from './SmartStudentPicker'
 
 /**
  * SMART: Kahoot-style games. The teacher builds one -- from a word list or as a test -- and sends it
@@ -40,6 +41,17 @@ function formatDateTime(value: string) {
   return `${formatDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+/** The group's students now, by name -- who a game can be given to. */
+function activeStudents(group: Group): PickableStudent[] {
+  const byId = new Map<string, PickableStudent>()
+  for (const e of group.enrollments ?? []) {
+    if (e.status === 'ACTIVE' && e.student) byId.set(e.student.id, { id: e.student.id, firstName: e.student.firstName, lastName: e.student.lastName })
+  }
+  return [...byId.values()].sort((a, b) => `${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`))
+}
+
+const shortName = (s: PickableStudent) => `${s.firstName} ${s.lastName.charAt(0)}.`
+
 function StatusBadge({ game }: { game: Pick<SmartGameSummary, 'status' | 'isOpen' | 'deadline'> }) {
   if (game.status === 'DRAFT') return <Badge>Qoralama</Badge>
   if (game.isOpen) return <Badge tone="green">Ochiq · {formatDateTime(game.deadline!)} gacha</Badge>
@@ -50,12 +62,13 @@ export function SmartTab({ group }: { group: Group }) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ game?: SmartGameDetail } | null>(null)
   const gamesQuery = useQuery({ queryKey: ['group-smart-games', group.id], queryFn: () => smartApi.listForGroup(group.id) })
+  const students = activeStudents(group)
 
   if (editing) {
-    return <SmartEditor groupId={group.id} level={group.level?.name} game={editing.game} onDone={() => setEditing(null)} />
+    return <SmartEditor groupId={group.id} level={group.level?.name} students={students} game={editing.game} onDone={() => setEditing(null)} />
   }
 
-  const activeCount = group.enrollments?.filter((e) => e.status === 'ACTIVE').length ?? 0
+  const activeCount = students.length
 
   return (
     <Card className="p-5">
@@ -92,9 +105,14 @@ export function SmartTab({ group }: { group: Group }) {
                       <Badge tone="brand">{KIND_LABEL[game.kind]}</Badge>
                       <Badge>{game.questionCount} ta savol · {game.secondsPerQuestion} s</Badge>
                       <Badge tone="gold">{game.maxPoints} ball</Badge>
+                      {game.studentCount !== null && (
+                        <Badge>
+                          <UserCheck className="h-3 w-3" /> {game.studentCount} oʻquvchi uchun
+                        </Badge>
+                      )}
                       {game.status === 'SENT' && (
                         <span className="text-xs text-slate-500 dark:text-slate-400">
-                          Oʻynadi: {game.playedCount}/{activeCount}
+                          Oʻynadi: {game.playedCount}/{game.studentCount ?? activeCount}
                         </span>
                       )}
                     </div>
@@ -109,6 +127,7 @@ export function SmartTab({ group }: { group: Group }) {
                   <div className="pb-4">
                     <SmartDetailPanel
                       groupId={group.id}
+                      students={students}
                       gameId={game.id}
                       onEdit={(detail) => setEditing({ game: detail })}
                       onDeleted={() => setExpandedId(null)}
@@ -126,11 +145,13 @@ export function SmartTab({ group }: { group: Group }) {
 
 function SmartDetailPanel({
   groupId,
+  students,
   gameId,
   onEdit,
   onDeleted,
 }: {
   groupId: string
+  students: PickableStudent[]
   gameId: string
   onEdit: (game: SmartGameDetail) => void
   onDeleted: () => void
@@ -165,6 +186,17 @@ function SmartDetailPanel({
     },
     onError: (err) => notifyError(err, 'Oʻyinni yopib boʻlmadi'),
   })
+  // Changing who a sent game is for -- undefined while not editing (null is "the whole group").
+  const [pick, setPick] = useState<string[] | null | undefined>(undefined)
+  const studentsMutation = useMutation({
+    mutationFn: (studentIds: string[] | null) => smartApi.setStudents(gameId, studentIds),
+    onSuccess: () => {
+      notifySuccess('Oʻquvchilar yangilandi')
+      setPick(undefined)
+      refresh()
+    },
+    onError: (err) => notifyError(err, 'Oʻquvchilarni yangilab boʻlmadi'),
+  })
   const deleteMutation = useMutation({
     mutationFn: () => smartApi.remove(gameId),
     onSuccess: () => {
@@ -180,6 +212,15 @@ function SmartDetailPanel({
   const total = game.questions.length
   // Played first, best place first; then those still playing, then those who haven't started.
   const rows = [...game.results].sort((a, b) => (a.place ?? 999) - (b.place ?? 999))
+  const played = new Set(game.results.filter((r) => r.status !== 'NOT_STARTED').map((r) => r.student.id))
+  const byId = new Map(students.map((s) => [s.id, s]))
+  const audience = game.studentIds
+    ? game.studentIds
+        .map((id) => byId.get(id))
+        .filter((s): s is PickableStudent => !!s)
+        .map(shortName)
+        .join(', ')
+    : null
 
   return (
     <div className="space-y-4 rounded-lg bg-slate-50 p-4 dark:bg-slate-800/60">
@@ -209,7 +250,8 @@ function SmartDetailPanel({
               size="sm"
               loading={sendMutation.isPending}
               onClick={() => {
-                if (window.confirm('Oʻyin guruhga yuborilsinmi? Yuborilgach, savollarni oʻzgartirib boʻlmaydi.')) sendMutation.mutate()
+                const to = game.studentIds ? `tanlangan ${game.studentIds.length} oʻquvchiga` : 'butun guruhga'
+                if (window.confirm(`Oʻyin ${to} yuborilsinmi? Yuborilgach, savollarni oʻzgartirib boʻlmaydi.`)) sendMutation.mutate()
               }}
             >
               <Send className="h-3.5 w-3.5" /> Yuborish
@@ -233,6 +275,33 @@ function SmartDetailPanel({
               <Square className="h-3.5 w-3.5" /> Hozir yopish
             </Button>
           )}
+        </div>
+      )}
+
+      {pick === undefined ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          {game.studentIds ? <UserCheck className="h-4 w-4 text-brand-600 dark:text-brand-400" /> : <Users className="h-4 w-4 text-slate-400" />}
+          <span className="text-slate-500 dark:text-slate-400">Kimlarga:</span>
+          <span className="font-medium text-slate-800 dark:text-slate-200">{audience ?? 'Butun guruh'}</span>
+          {/* A draft changes it in the editor; a sent game here, while it can still be played. */}
+          {game.status === 'SENT' && game.isOpen && (
+            <button type="button" onClick={() => setPick(game.studentIds)} className="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
+              Oʻzgartirish
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3 rounded-lg bg-white p-3 dark:bg-slate-900">
+          <SmartStudentPicker students={students} value={pick} onChange={setPick} locked={played} />
+          <p className="text-xs text-slate-500 dark:text-slate-400">Yangi qoʻshilgan oʻquvchilarga Telegramda xabar boradi.</p>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setPick(undefined)}>
+              Bekor qilish
+            </Button>
+            <Button size="sm" loading={studentsMutation.isPending} disabled={pick !== null && pick.length === 0} onClick={() => studentsMutation.mutate(pick)}>
+              Saqlash
+            </Button>
+          </div>
         </div>
       )}
 
@@ -309,12 +378,14 @@ const isBlankWord = (w: SmartWord) => !w.word.trim() && !w.translation.trim()
 function SmartEditor({
   groupId,
   level,
+  students,
   game,
   onDone,
 }: {
   groupId: string
   /** The group's level name ("Elementary"), used in the AI prompts. */
   level?: string
+  students: PickableStudent[]
   /** Present when editing a draft. */
   game?: SmartGameDetail
   onDone: () => void
@@ -331,11 +402,12 @@ function SmartEditor({
       ? game.questions.map((q) => ({ text: q.text, options: q.options.map((o) => ({ text: o.text, isCorrect: o.isCorrect })) }))
       : [blankQuestion()],
   )
+  const [studentIds, setStudentIds] = useState<string[] | null>(game?.studentIds ?? null)
   const [error, setError] = useState<string | null>(null)
   const [modal, setModal] = useState<'prompt' | 'import' | null>(null)
 
   const filledWords = words.filter((w) => !isBlankWord(w))
-  const common = { title, maxPoints: Number(maxPoints), secondsPerQuestion: seconds }
+  const common = { title, maxPoints: Number(maxPoints), secondsPerQuestion: seconds, studentIds }
   const input: SmartGameInput =
     kind === 'VOCABULARY'
       ? { ...common, kind, words: filledWords.map((w) => ({ word: w.word.trim(), translation: w.translation.trim() })) }
@@ -345,6 +417,7 @@ function SmartEditor({
   function problem(): string | null {
     if (!title.trim()) return 'Oʻyin nomini kiriting'
     if (!Number.isInteger(common.maxPoints) || common.maxPoints < 0) return 'Ball 0 yoki undan katta butun son boʻlsin'
+    if (studentIds && studentIds.length === 0) return 'Kamida bitta oʻquvchini belgilang yoki butun guruhni tanlang'
     if (input.kind === 'VOCABULARY') {
       if (input.words.length < MIN_WORDS) return `Kamida ${MIN_WORDS} ta soʻz kiriting`
       const half = filledWords.findIndex((w) => !w.word.trim() || !w.translation.trim())
@@ -450,6 +523,15 @@ function SmartEditor({
         <p className="-mt-3 text-xs text-slate-500 dark:text-slate-400">
           Hammasiga darhol toʻgʻri javob bergan oʻquvchi toʻliq ballni oladi, qolganlar — hisobiga mutanosib.
         </p>
+
+        <SmartStudentPicker
+          students={students}
+          value={studentIds}
+          onChange={(next) => {
+            setStudentIds(next)
+            setError(null)
+          }}
+        />
 
         {kind === 'VOCABULARY' ? (
           <div className="space-y-2">

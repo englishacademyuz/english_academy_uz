@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { prisma } from '@tashkurgan/db'
-import { answerSmartQuestion, finalizeExpiredSmartPlays, playSmartGame, smartPlayState } from '@tashkurgan/domain'
+import { answerSmartQuestion, finalizeExpiredSmartPlays, playSmartGame, smartPlayState, studentWordBank } from '@tashkurgan/domain'
 import { buildApp } from '../src/app'
 import type { SmartAnnouncement } from '../src/routes/smartGames'
 import { TEST_BOT_TOKEN, loginAs, miniAppAuth, resetDb, seedAcademicStructure } from './helpers'
@@ -39,18 +39,21 @@ type Question = { kind: 'question'; playId: string; index: number; total: number
 describe('SMART games', () => {
   let app: Awaited<ReturnType<typeof buildApp>>
   const announcements: SmartAnnouncement[] = []
+  const notifiedChats: string[][] = []
 
   beforeAll(async () => {
     app = await buildApp({
       telegramBotToken: TEST_BOT_TOKEN,
-      smartNotifier: async (_recipients, game) => {
+      smartNotifier: async (recipients, game) => {
         announcements.push(game)
+        notifiedChats.push(recipients.map((r) => r.chatId))
       },
     })
   })
 
   afterEach(async () => {
     announcements.length = 0
+    notifiedChats.length = 0
     await resetDb()
   })
 
@@ -232,5 +235,57 @@ describe('SMART games', () => {
       payload: { questionId: q.question.id, optionId: rightOf(q) },
     })
     expect(answer.statusCode).toBe(404)
+  })
+
+  it('gives a game to picked students only: the rest of the group neither sees, opens nor hears of it', async () => {
+    const { group, subject, student, cookie } = await linkedStudent()
+    const other = await prisma.student.create({ data: { firstName: 'Bobur', lastName: 'S', dob: new Date('2012-01-01') } })
+    await prisma.enrollment.create({ data: { studentId: other.id, groupId: group.id, subjectId: subject.id, startDate: new Date(), status: 'ACTIVE' } })
+    await prisma.telegramLink.create({ data: { chatId: '702', studentId: other.id } })
+
+    const gameId = await createAndSend(cookie, group.id, { ...WORDS_GAME, studentIds: [student.id] })
+    expect(notifiedChats).toEqual([['700']])
+
+    const mine = await app.inject({ method: 'GET', url: '/student/smart-games', headers: miniAppAuth(700) })
+    expect(mine.json().map((g: { id: string }) => g.id)).toEqual([gameId])
+    const theirs = await app.inject({ method: 'GET', url: '/student/smart-games', headers: miniAppAuth(702) })
+    expect(theirs.json()).toEqual([])
+    const play = await app.inject({ method: 'POST', url: `/student/smart-games/${gameId}/play`, headers: miniAppAuth(702) })
+    expect(play.statusCode).toBe(404)
+
+    // The teacher's results list only the picked student.
+    const detail = await app.inject({ method: 'GET', url: `/smart-games/${gameId}`, headers: { cookie } })
+    expect(detail.json().studentIds).toEqual([student.id])
+    expect(detail.json().results.map((r: { student: { id: string } }) => r.student.id)).toEqual([student.id])
+
+    // Once it's over, its words join only the picked student's practice.
+    await app.inject({ method: 'POST', url: `/smart-games/${gameId}/close`, headers: { cookie } })
+    expect((await studentWordBank(student.id)).own).toEqual(expect.arrayContaining(WORDS_GAME.words))
+    expect((await studentWordBank(other.id)).own).toEqual([])
+  })
+
+  it('refuses students from outside the group, and an empty pick', async () => {
+    const { group, cookie } = await linkedStudent()
+    const stranger = await prisma.student.create({ data: { firstName: 'Vali', lastName: 'B', dob: new Date('2012-01-01') } })
+    for (const studentIds of [[stranger.id], []]) {
+      const res = await app.inject({ method: 'POST', url: `/groups/${group.id}/smart-games`, headers: { cookie }, payload: { ...TEST_GAME, studentIds } })
+      expect(res.statusCode).toBe(400)
+    }
+  })
+
+  it('adds a student to a sent game and tells them, but keeps a student who played on it', async () => {
+    const { group, subject, student, cookie } = await linkedStudent()
+    const other = await prisma.student.create({ data: { firstName: 'Bobur', lastName: 'S', dob: new Date('2012-01-01') } })
+    await prisma.enrollment.create({ data: { studentId: other.id, groupId: group.id, subjectId: subject.id, startDate: new Date(), status: 'ACTIVE' } })
+    await prisma.telegramLink.create({ data: { chatId: '702', studentId: other.id } })
+    const gameId = await createAndSend(cookie, group.id, { ...TEST_GAME, studentIds: [student.id] })
+    await playSmartGame(gameId, student.id)
+
+    const added = await app.inject({ method: 'PUT', url: `/smart-games/${gameId}/students`, headers: { cookie }, payload: { studentIds: [student.id, other.id] } })
+    expect(added.statusCode).toBe(200)
+    expect(notifiedChats).toEqual([['700'], ['702']])
+
+    const removed = await app.inject({ method: 'PUT', url: `/smart-games/${gameId}/students`, headers: { cookie }, payload: { studentIds: [other.id] } })
+    expect(removed.statusCode).toBe(409)
   })
 })

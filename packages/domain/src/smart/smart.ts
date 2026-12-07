@@ -1,6 +1,6 @@
 import { Prisma, prisma } from '@tashkurgan/db'
 import { ConflictError, NotFoundError, ValidationError } from '@tashkurgan/shared'
-import { groupRecipients } from '../identity/family'
+import { groupRecipients, studentRecipients } from '../identity/family'
 import {
   LATE_GRACE_MS,
   answerScore,
@@ -52,11 +52,45 @@ function gameData(input: SmartGameInput) {
   }
 }
 
+// --- Who a game is for -------------------------------------------------------------------------
+
+/**
+ * The games a student may see: those for the whole group (no students picked) and those given
+ * to them. A group mixing levels can so give its stronger students harder words.
+ */
+export function smartGameFor(studentId: string) {
+  return { OR: [{ students: { none: {} } }, { students: { some: { studentId } } }] } satisfies Prisma.SmartGameWhereInput
+}
+
+/** A picked list, checked: at least one student, each in the group now. Null -- the whole group -- passes as it is. */
+async function checkedStudents(db: Prisma.TransactionClient, groupId: string, studentIds: string[] | null | undefined) {
+  if (!studentIds) return null
+  const ids = [...new Set(studentIds)]
+  if (ids.length === 0) throw new ValidationError('Pick at least one student, or give the game to the whole group')
+  const inGroup = await db.enrollment.findMany({
+    where: { groupId, status: 'ACTIVE', studentId: { in: ids } },
+    select: { studentId: true },
+  })
+  if (new Set(inGroup.map((e) => e.studentId)).size !== ids.length) throw new ValidationError('Every picked student must be in the group')
+  return ids
+}
+
+/** The students a game reaches now: those picked, or everyone in the group. */
+async function reachedStudents(game: { groupId: string; students: Array<{ studentId: string }> }) {
+  if (game.students.length) return game.students.map((s) => s.studentId)
+  const enrollments = await prisma.enrollment.findMany({ where: { groupId: game.groupId, status: 'ACTIVE' }, select: { studentId: true } })
+  return [...new Set(enrollments.map((e) => e.studentId))]
+}
+
 // --- The teacher's side ------------------------------------------------------------------------
 
 export async function createSmartGame(groupId: string, input: SmartGameInput) {
   validateSmartInput(input)
-  return prisma.smartGame.create({ data: { groupId, ...gameData(input) }, include: withQuestions })
+  const studentIds = await checkedStudents(prisma, groupId, input.studentIds)
+  return prisma.smartGame.create({
+    data: { groupId, ...gameData(input), ...(studentIds ? { students: { create: studentIds.map((studentId) => ({ studentId })) } } : {}) },
+    include: withQuestions,
+  })
 }
 
 async function requireDraft(tx: Prisma.TransactionClient, gameId: string) {
@@ -69,8 +103,11 @@ async function requireDraft(tx: Prisma.TransactionClient, gameId: string) {
 export async function updateSmartDraft(gameId: string, input: SmartGameInput) {
   validateSmartInput(input)
   return prisma.$transaction(async (tx) => {
-    await requireDraft(tx, gameId)
+    const game = await requireDraft(tx, gameId)
+    const studentIds = await checkedStudents(tx, game.groupId, input.studentIds)
     await tx.smartQuestion.deleteMany({ where: { gameId } })
+    await tx.smartGameStudent.deleteMany({ where: { gameId } })
+    if (studentIds) await tx.smartGameStudent.createMany({ data: studentIds.map((studentId) => ({ gameId, studentId })) })
     const { words, ...data } = gameData(input)
     return tx.smartGame.update({
       where: { id: gameId },
@@ -81,6 +118,32 @@ export async function updateSmartDraft(gameId: string, input: SmartGameInput) {
   })
 }
 
+/**
+ * Changes who a game is for -- on a draft, or on a game already sent (a student was left out by
+ * mistake, say). A student who has already played can't be taken off: their points stay theirs.
+ * Returns the chats of the students it newly reaches, to tell them while the game is open.
+ */
+export async function setSmartGameStudents(gameId: string, studentIds: string[] | null, now = new Date()) {
+  const game = await prisma.smartGame.findUnique({
+    where: { id: gameId },
+    include: { students: { select: { studentId: true } }, plays: { select: { studentId: true } }, _count: { select: { questions: true } } },
+  })
+  if (!game) throw new NotFoundError('Game not found')
+  const picked = await checkedStudents(prisma, game.groupId, studentIds)
+  if (picked && game.plays.some((p) => !picked.includes(p.studentId))) {
+    throw new ConflictError('A student who has already played cannot be taken off the game')
+  }
+
+  const before = new Set(await reachedStudents(game))
+  await prisma.$transaction([
+    prisma.smartGameStudent.deleteMany({ where: { gameId } }),
+    ...(picked ? [prisma.smartGameStudent.createMany({ data: picked.map((studentId) => ({ gameId, studentId })) })] : []),
+  ])
+  const after = await reachedStudents({ groupId: game.groupId, students: (picked ?? []).map((studentId) => ({ studentId })) })
+  const added = after.filter((id) => !before.has(id))
+  return { game, recipients: isSmartOpen(game, now) ? await studentRecipients(added) : [] }
+}
+
 export async function deleteSmartDraft(gameId: string) {
   await prisma.$transaction(async (tx) => {
     await requireDraft(tx, gameId)
@@ -88,7 +151,7 @@ export async function deleteSmartDraft(gameId: string) {
   })
 }
 
-/** Freezes the game and opens it until `deadline`. Returns the chats to tell: every family of the group. */
+/** Freezes the game and opens it until `deadline`. Returns the chats to tell: the families of the students it is for. */
 export async function sendSmartGame(gameId: string, deadline: Date, now = new Date()) {
   if (deadline <= now) throw new ValidationError('The deadline must be in the future')
   const game = await prisma.$transaction(async (tx) => {
@@ -96,10 +159,13 @@ export async function sendSmartGame(gameId: string, deadline: Date, now = new Da
     return tx.smartGame.update({
       where: { id: gameId },
       data: { status: 'SENT', sentAt: now, deadline },
-      include: { _count: { select: { questions: true } } },
+      include: { _count: { select: { questions: true } }, students: { select: { studentId: true } } },
     })
   })
-  return { game, recipients: await groupRecipients(game.groupId) }
+  const recipients = game.students.length
+    ? await studentRecipients(game.students.map((s) => s.studentId))
+    : await groupRecipients(game.groupId)
+  return { game, recipients }
 }
 
 /** Closes a sent game now and scores every play left unfinished. */
@@ -121,17 +187,22 @@ export type SmartResultRow = {
   place: number | null
 }
 
-/** The game with its questions (and word list), and one result row per student of the group. */
+/** The game with its questions (and word list), and one result row per student it is for. */
 export async function getSmartGameWithResults(gameId: string, now = new Date()) {
   await finalizeExpiredSmartPlays(now)
   const game = await prisma.smartGame.findUnique({
     where: { id: gameId },
-    include: { ...withQuestions, plays: { include: { _count: { select: { answers: true } } } } },
+    include: {
+      ...withQuestions,
+      plays: { include: { _count: { select: { answers: true } } } },
+      students: { select: { studentId: true } },
+    },
   })
   if (!game) throw new NotFoundError('Game not found')
+  const studentIds = game.students.length ? game.students.map((s) => s.studentId) : null
 
   const enrollments = await prisma.enrollment.findMany({
-    where: { groupId: game.groupId, status: 'ACTIVE' },
+    where: { groupId: game.groupId, status: 'ACTIVE', ...(studentIds ? { studentId: { in: studentIds } } : {}) },
     include: { student: true },
     orderBy: { student: { firstName: 'asc' } },
   })
@@ -162,6 +233,8 @@ export async function getSmartGameWithResults(gameId: string, now = new Date()) 
     sentAt: game.sentAt,
     deadline: game.deadline,
     isOpen: isSmartOpen(game, now),
+    /** Null: the whole group. */
+    studentIds,
     questions: game.questions,
     results,
   }
@@ -174,11 +247,13 @@ export async function listGroupSmartGames(groupId: string, now = new Date()) {
     where: { groupId },
     include: {
       plays: { select: { studentId: true, completedAt: true, score: true, points: true } },
-      _count: { select: { questions: true } },
+      _count: { select: { questions: true, students: true } },
     },
     orderBy: { createdAt: 'desc' },
   })
   return games.map((game) => ({
+    /** How many students it was given to; null for the whole group. */
+    studentCount: game._count.students || null,
     id: game.id,
     title: game.title,
     kind: game.kind,
@@ -429,9 +504,14 @@ async function requireActiveEnrollment(studentId: string, groupId: string) {
 
 /** Starts the student's one play, or picks it up where it was left. A finished play just returns its result. */
 export async function playSmartGame(gameId: string, studentId: string, now = new Date()): Promise<SmartPlayState> {
-  const game = await prisma.smartGame.findUnique({ where: { id: gameId }, include: { questions: { select: { id: true } } } })
+  const game = await prisma.smartGame.findUnique({
+    where: { id: gameId },
+    include: { questions: { select: { id: true } }, students: { select: { studentId: true } } },
+  })
   if (!game || game.status !== 'SENT') throw new NotFoundError('Game not found')
   await requireActiveEnrollment(studentId, game.groupId)
+  // Given to some students only: the rest of the group can't open it, even from a shared link.
+  if (game.students.length && !game.students.some((s) => s.studentId === studentId)) throw new NotFoundError('Game not found')
 
   const existing = await prisma.smartPlay.findUnique({ where: { gameId_studentId: { gameId, studentId } } })
   if (!existing && !isSmartOpen(game, now)) throw new ConflictError('This game is closed')
@@ -521,7 +601,7 @@ export async function answerSmartQuestion(
 export async function listSmartGamesForStudent(studentId: string, now = new Date()) {
   await finalizeExpiredSmartPlays(now)
   const games = await prisma.smartGame.findMany({
-    where: { status: 'SENT', group: { enrollments: { some: { studentId, status: 'ACTIVE' } } } },
+    where: { status: 'SENT', group: { enrollments: { some: { studentId, status: 'ACTIVE' } } }, ...smartGameFor(studentId) },
     include: {
       plays: { where: { studentId } },
       _count: { select: { questions: true } },

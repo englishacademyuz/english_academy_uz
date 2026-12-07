@@ -107,6 +107,8 @@ export type SmartGameInput = {
   title: string
   maxPoints: number
   secondsPerQuestion: number
+  /** Who it is for: null or left out -- the whole group; else only these students of the group. */
+  studentIds?: string[] | null
 } & ({ kind: 'VOCABULARY'; words: SmartWord[] } | { kind: 'TEST'; questions: SmartQuestionInput[] })
 
 export function validateSmartInput(input: SmartGameInput): void {

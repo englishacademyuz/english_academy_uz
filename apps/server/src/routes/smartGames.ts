@@ -10,6 +10,7 @@ import {
   getSmartGameWithResults,
   listGroupSmartGames,
   sendSmartGame,
+  setSmartGameStudents,
   updateSmartDraft,
   type Recipient,
 } from '@tashkurgan/domain'
@@ -31,6 +32,8 @@ const common = {
   title: z.string().min(1),
   maxPoints: z.number().int().min(0),
   secondsPerQuestion: z.number().int().refine(isSmartSeconds, { message: `One of ${SMART_SECONDS.join(', ')} seconds` }),
+  // Who it is for: null or left out -- the whole group.
+  studentIds: z.array(z.string().min(1)).max(500).nullable().optional(),
 }
 
 const gameSchema = z.discriminatedUnion('kind', [
@@ -55,6 +58,7 @@ const gameSchema = z.discriminatedUnion('kind', [
 ])
 
 const sendSchema = z.object({ deadline: z.coerce.date() })
+const studentsSchema = z.object({ studentIds: z.array(z.string().min(1)).max(500).nullable() })
 const groupIdParams = z.object({ groupId: z.string() })
 const gameIdParams = z.object({ id: z.string() })
 
@@ -69,6 +73,18 @@ async function requireGameGroup(gameId: string) {
   if (!game) throw new NotFoundError('Game not found')
   return game.group
 }
+
+const announcementOf = (
+  game: { id: string; title: string; kind: 'VOCABULARY' | 'TEST'; maxPoints: number; _count: { questions: number } },
+  deadline: Date,
+): SmartAnnouncement => ({
+  gameId: game.id,
+  title: game.title,
+  kind: game.kind,
+  questionCount: game._count.questions,
+  maxPoints: game.maxPoints,
+  deadline,
+})
 
 /** The teacher's side of SMART -- the same permission as tests: the group's teacher, or an admin. */
 export const smartGameRoutes: FastifyPluginAsync<{ notifier?: SmartNotifier }> = async (app, opts) => {
@@ -120,16 +136,25 @@ export const smartGameRoutes: FastifyPluginAsync<{ notifier?: SmartNotifier }> =
 
     const { game, recipients } = await sendSmartGame(id, deadline)
     // In the background: the game is already open in the Mini App, so a slow Telegram mustn't fail the send.
-    notify(recipients, {
-      gameId: game.id,
-      title: game.title,
-      kind: game.kind,
-      questionCount: game._count.questions,
-      maxPoints: game.maxPoints,
-      deadline,
-    }).catch((err) => request.log.error({ err, gameId: game.id }, 'SMART announcement failed'))
+    notify(recipients, announcementOf(game, deadline)).catch((err) => request.log.error({ err, gameId: game.id }, 'SMART announcement failed'))
 
     return { id: game.id, status: game.status, deadline: game.deadline, notifiedChats: recipients.length }
+  })
+
+  // Who the game is for -- also after it was sent; students it newly reaches are told while it's open.
+  app.put('/smart-games/:id/students', { preHandler: app.authenticate }, async (request) => {
+    const { id } = gameIdParams.parse(request.params)
+    const group = await requireGameGroup(id)
+    assertCan(request.actor!, { resource: 'quiz', action: 'manage', ownerTeacherId: group.teacherId })
+    const { studentIds } = studentsSchema.parse(request.body)
+
+    const { game, recipients } = await setSmartGameStudents(id, studentIds)
+    if (recipients.length && game.deadline) {
+      notify(recipients, announcementOf(game, game.deadline)).catch((err) =>
+        request.log.error({ err, gameId: game.id }, 'SMART announcement failed'),
+      )
+    }
+    return getSmartGameWithResults(id)
   })
 
   app.post('/smart-games/:id/close', { preHandler: app.authenticate }, async (request) => {

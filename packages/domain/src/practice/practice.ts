@@ -1,6 +1,7 @@
 import { prisma } from '@tashkurgan/db'
 import { tashkentToday, calendarDayOf, toStoredDate, type SmartWord } from '@tashkurgan/shared'
 import { shuffle } from '../smart/rules'
+import { smartGameFor } from '../smart/smart'
 import {
   DAILY_FROM_REVIEW,
   DAILY_SIZE,
@@ -42,7 +43,13 @@ export async function studentWordBank(studentId: string, now = new Date()): Prom
           level: { select: { name: true } },
           words: { select: { word: true, translation: true } },
           smartGames: {
-            where: { kind: 'VOCABULARY', status: 'SENT', OR: [{ deadline: { lte: now } }, { plays: { some: { studentId, completedAt: { not: null } } } }] },
+            where: {
+              kind: 'VOCABULARY',
+              status: 'SENT',
+              OR: [{ deadline: { lte: now } }, { plays: { some: { studentId, completedAt: { not: null } } } }],
+              // Only games given to this student: a game for the group's stronger students stays theirs.
+              AND: [smartGameFor(studentId)],
+            },
             select: { words: true },
             orderBy: { sentAt: 'desc' },
           },

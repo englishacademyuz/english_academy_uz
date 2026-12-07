@@ -476,6 +476,8 @@ export type SmartGameInput = {
   title: string
   maxPoints: number
   secondsPerQuestion: number
+  /** Who it is for: null -- the whole group. */
+  studentIds: string[] | null
 } & ({ kind: 'VOCABULARY'; words: SmartWord[] } | { kind: 'TEST'; questions: QuizQuestionInput[] })
 
 export type SmartGameSummary = {
@@ -490,6 +492,8 @@ export type SmartGameSummary = {
   isOpen: boolean
   questionCount: number
   playedCount: number
+  /** How many students it was given to; null for the whole group. */
+  studentCount: number | null
 }
 
 export type SmartResultRow = {
@@ -502,8 +506,10 @@ export type SmartResultRow = {
   place: number | null
 }
 
-export type SmartGameDetail = Omit<SmartGameSummary, 'questionCount' | 'playedCount'> & {
+export type SmartGameDetail = Omit<SmartGameSummary, 'questionCount' | 'playedCount' | 'studentCount'> & {
   groupId: string
+  /** Null: the whole group. */
+  studentIds: string[] | null
   words: SmartWord[] | null
   questions: QuizDetail['questions']
   results: SmartResultRow[]

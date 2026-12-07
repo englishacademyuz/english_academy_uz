@@ -74,6 +74,16 @@ export async function groupRecipients(groupId: string): Promise<Recipient[]> {
   return recipientsFor(students)
 }
 
+/** Every chat (student, parent or a sibling's) of the given students. */
+export async function studentRecipients(studentIds: string[]): Promise<Recipient[]> {
+  if (studentIds.length === 0) return []
+  const students = await prisma.student.findMany({
+    where: { id: { in: studentIds } },
+    select: { id: true, firstName: true, lastName: true, familyId: true },
+  })
+  return recipientsFor(students)
+}
+
 /**
  * What a chat may open: the student it's linked to (`current` -- the last one it chose) and,
  * when that student is in a family, every sibling too, by name. Null for an unlinked chat.

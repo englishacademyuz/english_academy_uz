@@ -326,6 +326,7 @@ export const smartGames = {
   send: (id: string, deadline: string) =>
     post<{ id: string; notifiedChats: number }>(`/smart-games/${id}/send`, { deadline }),
   close: (id: string) => post<SmartGameDetail>(`/smart-games/${id}/close`),
+  setStudents: (id: string, studentIds: string[] | null) => put<SmartGameDetail>(`/smart-games/${id}/students`, { studentIds }),
 }
 
 /** A group's own word list -- practised by its students ahead of the level's pack. */
