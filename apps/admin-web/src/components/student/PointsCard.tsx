@@ -5,7 +5,7 @@ import { points as pointsApi } from '../../lib/api'
 import { startOfMonth } from '../../lib/dateRange'
 import { formatDate, pointActivityTypeLabel } from '../../lib/format'
 import type { Actor, Enrollment, PointTransaction } from '../../lib/types'
-import { Badge, Button, Card, EmptyState } from '../ui'
+import { Button, Card, EmptyState } from '../ui'
 import { AwardPointsModal } from '../shared/AwardPointsModal'
 
 export function PointsCard({
@@ -14,7 +14,9 @@ export function PointsCard({
   recent,
   activeEnrollments,
   actor,
+  className = '',
 }: {
+  className?: string
   studentId: string
   total: number
   recent: PointTransaction[]
@@ -44,28 +46,31 @@ export function PointsCard({
   const rankIndex = board.findIndex((entry) => entry.student.id === studentId)
 
   return (
-    <Card className="p-5">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Reyting</h2>
+    <Card className={`flex flex-col p-5 ${className}`}>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Reyting</h2>
         <Button variant="secondary" onClick={() => setShowAward(true)} disabled={eligibleGroups.length === 0}>
           <Plus className="h-4 w-4" /> Ball berish
         </Button>
       </div>
 
-      <div className="mb-4 rounded-xl bg-gradient-to-br from-brand-50 to-yellow-50 px-4 py-6 text-center ring-1 ring-inset ring-brand-100 dark:from-brand-500/10 dark:to-yellow-500/5 dark:ring-brand-500/20">
-        <Trophy className="mx-auto mb-2 h-7 w-7 text-yellow-500" />
-        <p className="text-6xl font-extrabold leading-none tracking-tight text-brand-700 tabular-nums dark:text-brand-300">
-          {total}
-        </p>
-        <p className="mt-2 text-sm font-medium text-brand-600 dark:text-brand-400">Reyting bali</p>
-        <div className="mt-4 flex flex-wrap justify-center gap-2 text-xs">
-          <span className="rounded-full bg-white/80 px-3 py-1 font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700">
+      <div className="mb-3 flex items-center gap-3 rounded-2xl bg-linear-to-br from-brand-50 to-amber-50/60 px-4 py-4 ring-1 ring-inset ring-brand-100 dark:from-brand-500/15 dark:to-brand-500/5 dark:ring-brand-500/25">
+        <Trophy className="h-9 w-9 shrink-0 text-amber-500" />
+        <div className="min-w-0 grow">
+          <p className="text-5xl font-extrabold leading-none tracking-tight text-brand-700 tabular-nums dark:text-brand-300">{total}</p>
+          <p className="mt-1.5 text-sm font-medium text-brand-600 dark:text-brand-400">Reyting bali</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1.5 text-xs">
+          <span className="whitespace-nowrap rounded-full bg-white/80 px-3 py-1 font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-900/60 dark:text-slate-200 dark:ring-slate-700">
             Shu oy: {monthTotal >= 0 ? '+' : ''}
             {monthTotal}
           </span>
           {rankGroup && rankIndex >= 0 && (
-            <span className="rounded-full bg-white/80 px-3 py-1 font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-900/60 dark:text-slate-300 dark:ring-slate-700">
-              {rankGroup.name}: {rankIndex + 1}-oʻrin / {board.length}
+            <span
+              title={`${rankGroup.name} guruhidagi oʻrni`}
+              className="whitespace-nowrap rounded-full bg-white/80 px-3 py-1 font-medium text-slate-700 ring-1 ring-inset ring-slate-200 dark:bg-slate-900/60 dark:text-slate-200 dark:ring-slate-700"
+            >
+              Guruhda: {rankIndex + 1} / {board.length}
             </span>
           )}
         </div>
@@ -74,25 +79,34 @@ export function PointsCard({
       {recent.length === 0 ? (
         <EmptyState title="Hali ball berilmagan" />
       ) : (
-        <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
-          {recent.slice(0, 50).map((t) => (
-            <li key={t.id} className="flex items-center justify-between py-2">
-              <div>
-                <p className="text-sm text-slate-700 dark:text-slate-300">
-                  {pointActivityTypeLabel[t.activityType]}
-                  {t.note ? ` · ${t.note}` : ''}
-                </p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">
-                  {t.group?.name} · {formatDate(t.createdAt)}
-                </p>
-              </div>
-              <Badge tone={t.points >= 0 ? 'green' : 'red'}>
-                {t.points >= 0 ? '+' : ''}
-                {t.points}
-              </Badge>
-            </li>
-          ))}
-        </ul>
+        // On wide screens the list fills what's left beside the chart and scrolls inside it.
+        <div className="relative min-h-72 grow">
+          <ul className="inset-0 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1 lg:absolute lg:max-h-none dark:divide-slate-800">
+            {recent.slice(0, 50).map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">
+                    {pointActivityTypeLabel[t.activityType]}
+                    {t.note ? ` · ${t.note}` : ''}
+                  </p>
+                  <p className="truncate text-xs text-slate-400 dark:text-slate-500">
+                    {t.group?.name} · {formatDate(t.createdAt)}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                    t.points >= 0
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
+                      : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-400'
+                  }`}
+                >
+                  {t.points >= 0 ? '+' : ''}
+                  {t.points}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {showAward && (

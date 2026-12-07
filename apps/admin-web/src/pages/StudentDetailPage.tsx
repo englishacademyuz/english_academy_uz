@@ -115,10 +115,10 @@ export function StudentDetailPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <ProgressChartCard overview={overview} />
+      <GroupsCard enrollments={overview.enrollments} className="mb-6" />
 
-        <GroupsCard enrollments={overview.enrollments} />
+      {/* Reyting beside the progress chart; its list scrolls to the chart's height. */}
+      <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,2.7fr)]">
         <PointsCard
           studentId={student.id}
           total={overview.points.total}
@@ -126,7 +126,10 @@ export function StudentDetailPage() {
           activeEnrollments={activeEnrollments}
           actor={actor}
         />
+        <ProgressChartCard overview={overview} />
+      </div>
 
+      <div className="grid gap-6 lg:grid-cols-2">
         <DiaryCard overview={overview} />
 
         <PaymentsCard
