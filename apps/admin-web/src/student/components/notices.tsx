@@ -41,16 +41,17 @@ export function PaymentCard({ payment }: { payment: MiniPaymentReminder }) {
   const { stage, daysLeft } = payment
   const late = stage === 'overdue' || stage === 'debtor'
   const title = {
-    upcoming: `${daysLeft} kundan soʻng toʻlov kuni`,
+    upcoming: `${daysLeft} kundan keyin toʻlov kuni`,
     due: 'Bugun toʻlov kuni!',
-    overdue: 'Toʻlov kuni oʻtdi',
+    overdue: 'Toʻlov kuni oʻtib ketdi',
     debtor: 'Toʻlov kechikmoqda',
   }[stage]
+  // Plain, polite sentences: the app is the students' (aged 9 to 16) as well as their parents'.
   const hint = {
-    upcoming: 'Keyingi oy uchun toʻlovni oldindan tayyorlab qoʻying 🙂',
-    due: 'Iltimos, kelgusi oy uchun toʻlovni amalga oshiring yoki markazga olib keling.',
-    overdue: `Toʻlov kunidan ${-daysLeft} kun oʻtdi. Iltimos, toʻlovni amalga oshiring yoki olib keling.`,
-    debtor: `Toʻlov kunidan ${-daysLeft} kun oʻtdi — qarzdorlik bor. Iltimos, zudlik bilan toʻlang.`,
+    upcoming: 'Iltimos, toʻlovni oʻz vaqtida tayyorlab qoʻying. Rahmat! 🙂',
+    due: 'Iltimos, toʻlovni bugun amalga oshiring yoki markazga olib keling. Rahmat!',
+    overdue: `Toʻlov kunidan ${-daysLeft} kun oʻtdi. Iltimos, imkoningiz boʻlishi bilan toʻlovni amalga oshiring.`,
+    debtor: `Toʻlov kunidan ${-daysLeft} kun oʻtdi, lekin toʻlov hali qilinmagan. Iltimos, tezroq toʻlang.`,
   }[stage]
 
   return (

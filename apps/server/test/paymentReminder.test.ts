@@ -128,15 +128,15 @@ describe('formatPaymentReminder', () => {
 
   it('counts down before the payment day', () => {
     const text = formatPaymentReminder({ ...base, stage: 'upcoming', daysLeft: 3 })
-    expect(text).toContain('3 kundan soʻng toʻlov kuni')
+    expect(text).toContain('toʻlov kuni 3 kundan keyin')
     expect(text).toContain('Ali &lt;K&gt;')
-    expect(text).toContain('15-oktabr')
+    expect(text).toContain('15-oktabr, payshanba')
     expect(text).toContain('400 000 soʻm')
   })
 
   it('calls out a debtor', () => {
     const text = formatPaymentReminder({ ...base, stage: 'debtor', daysLeft: -7, unpaidCycles: 2 })
-    expect(text).toContain('qarzdorlik')
-    expect(text).toContain('Toʻlanmagan oylar: 2 ta')
+    expect(text).toContain('7 kun oʻtdi, lekin toʻlov hali qilinmagan')
+    expect(text).toContain('400 000 soʻm</b> (2 oy uchun)')
   })
 })

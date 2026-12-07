@@ -122,7 +122,7 @@ describe('families (siblings sharing a phone)', () => {
       { chatId: '802', studentNames: ['Bek B'] },
     ])
     const text = formatQuizAnnouncement({ title: 'Test', questionCount: 3, maxPoints: 9, deadline: new Date(), studentNames: ['Ali K', 'Vali K'] })
-    expect(text).toContain('Oʻquvchilar: <b>Ali K, Vali K</b>')
+    expect(text).toContain('<b>Ali K</b> va <b>Vali K</b>')
   })
 
   it('keeps the other children on the phone when a sibling is deleted', async () => {

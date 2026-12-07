@@ -20,23 +20,6 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-// The center is in Uzbekistan, but the server may run in UTC -- deadlines are
-// always shown in the center's local time.
-const DEADLINE_FORMAT = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Tashkent',
-  day: '2-digit',
-  month: '2-digit',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: false,
-})
-
-export function formatDeadline(date: Date): string {
-  const parts = Object.fromEntries(DEADLINE_FORMAT.formatToParts(date).map((p) => [p.type, p.value]))
-  return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`
-}
-
 /** Whose news a group-wide message is -- a phone siblings share may get it for more than one. */
 function forStudents(names: string[]): string {
   return names.length > 1
@@ -53,12 +36,11 @@ export function formatQuizAnnouncement(quiz: {
 }): string {
   return [
     `🧠 <b>Yangi test: ${escapeHtml(quiz.title)}</b>`,
-    forStudents(quiz.studentNames),
     '',
-    `Savollar: ${quiz.questionCount} · Maksimal ball: ${quiz.maxPoints}`,
-    `Muddat: ${formatDeadline(quiz.deadline)} gacha`,
+    `Salom, ${namesInSentence(quiz.studentNames)}! Ustoz sizga yangi test yubordi. Unda ${quiz.questionCount} ta savol bor, ${quiz.maxPoints} ballgacha olishingiz mumkin.`,
     '',
-    'Faqat bitta urinish beriladi. Tayyor boʻlsangiz, boshlang.',
+    `⏳ Testni <b>${timeInSentence(quiz.deadline)}</b> gacha ishlang.`,
+    'Faqat bitta urinish bor — shoshilmang, diqqat bilan ishlang. Omad! 🍀',
   ].join('\n')
 }
 
@@ -72,12 +54,11 @@ export function formatSmartAnnouncement(game: {
 }): string {
   return [
     `🎮 <b>Yangi SMART oʻyini: ${escapeHtml(game.title)}</b>`,
-    forStudents(game.studentNames),
     '',
-    `${game.kind === 'VOCABULARY' ? 'Soʻz oʻyini' : 'Test oʻyini'} · ${game.questionCount} ta savol · ${game.maxPoints} ball`,
-    `Muddat: ${formatDeadline(game.deadline)} gacha`,
+    `Salom, ${namesInSentence(game.studentNames)}! Ustoz yangi ${game.kind === 'VOCABULARY' ? 'soʻz oʻyini' : 'test oʻyini'} yubordi: ${game.questionCount} ta savol, ${game.maxPoints} ballgacha yutish mumkin.`,
     '',
-    'Telefon qoʻlingizga tekkanda oʻynang — tez va toʻgʻri javob koʻproq ball beradi!',
+    `⏳ <b>${timeInSentence(game.deadline)}</b> gacha oʻynang.`,
+    'Qancha tez va toʻgʻri javob bersangiz, shuncha koʻp ball olasiz! 🚀',
   ].join('\n')
 }
 
@@ -134,24 +115,26 @@ export function formatLessonChange(change: {
   newTime: string
   reason: string | null
 }): string {
+  const group = `<b>${escapeHtml(change.groupName)}</b>`
   if (change.kind === 'restored') {
     return [
-      `🔁 <b>Dars joyiga qaytdi</b>`,
-      `Guruh: <b>${escapeHtml(change.groupName)}</b>`,
-      forStudents(change.studentNames),
+      `🔁 <b>Dars odatdagi vaqtida boʻladi</b>`,
       '',
-      `Avval koʻchirilgan dars bekor qilindi. Dars odatdagidek boʻladi:`,
-      `✅ ${formatLessonDay(change.originalDate)}, soat ${change.regularTime}`,
+      `Assalomu alaykum, ${namesInSentence(change.studentNames)}! ${group} guruhining darsi boshqa kunga koʻchirilgan edi — endi u bekor qilindi.`,
+      '',
+      `Dars odatdagidek boʻladi: <b>${dayInSentence(change.originalDate)}, soat ${change.regularTime}</b>. Kutamiz! 😊`,
     ].join('\n')
   }
   return [
     `📅 <b>Dars vaqti oʻzgardi</b>`,
-    `Guruh: <b>${escapeHtml(change.groupName)}</b>`,
-    forStudents(change.studentNames),
     '',
-    `❌ <s>${formatLessonDay(change.originalDate)}, soat ${change.regularTime}</s>`,
-    `✅ <b>${formatLessonDay(change.newDate)}, soat ${change.newTime}</b>`,
-    ...(change.reason ? ['', `Sabab: ${escapeHtml(change.reason)}`] : []),
+    `Assalomu alaykum, ${namesInSentence(change.studentNames)}! ${group} guruhining darsi boshqa vaqtga koʻchirildi.`,
+    '',
+    `❌ Oldin: <s>${dayInSentence(change.originalDate)}, soat ${change.regularTime}</s>`,
+    `✅ Endi: <b>${dayInSentence(change.newDate)}, soat ${change.newTime}</b>`,
+    ...(change.reason ? ['', `Sababi: ${escapeHtml(change.reason)}`] : []),
+    '',
+    'Iltimos, yangi vaqtni eslab qoling. Darsda koʻrishguncha! 👋',
   ].join('\n')
 }
 
@@ -159,9 +142,39 @@ function formatSum(amount: number): string {
   return `${amount.toLocaleString('ru-RU').replace(/\u00a0/g, ' ')} soʻm`
 }
 
+/** A day in a sentence: "4-dekabr, juma". */
+function dayInSentence(date: Date): string {
+  return `${date.getUTCDate()}-${UZ_MONTHS[date.getUTCMonth()]}, ${UZ_WEEKDAYS[date.getUTCDay()].toLowerCase()}`
+}
+
+/** A moment in a sentence, in Tashkent time: "7-dekabr, dushanba, soat 18:00". */
+function timeInSentence(date: Date): string {
+  const local = new Date(date.getTime() + TASHKENT_OFFSET_MS)
+  const time = `${String(local.getUTCHours()).padStart(2, '0')}:${String(local.getUTCMinutes()).padStart(2, '0')}`
+  return `${dayInSentence(local)}, soat ${time}`
+}
+
+/** The names in a sentence: "<b>Ali</b>", "<b>Ali</b> va <b>Vali</b>". */
+function namesInSentence(names: string[]): string {
+  const bold = names.map((n) => `<b>${escapeHtml(n)}</b>`)
+  return bold.length > 1 ? `${bold.slice(0, -1).join(', ')} va ${bold[bold.length - 1]}` : (bold[0] ?? '')
+}
+
+/**
+ * A homework in a sentence: "<b>Ali</b>ning 4-dekabr, juma kungi («Topic») vazifasi" + `ending` (say
+ * "ni"), then the task in brackets when the homework has several.
+ */
+function homeworkInSentence(h: { studentName?: string; date: Date; topic: string | null; taskName?: string | null }, ending = ''): string {
+  const whose = h.studentName ? `${namesInSentence([h.studentName])}ning ` : ''
+  const topic = h.topic ? ` («${escapeHtml(h.topic)}»)` : ''
+  const task = h.taskName ? ` (<b>${escapeHtml(h.taskName)}</b>)` : ''
+  return `${whose}${dayInSentence(h.date)} kungi${topic} vazifasi${ending}${task}`
+}
+
 /**
  * "Your payment day is coming / has come / has passed" -- a friendly nudge until five days past
- * the payment day, then a firmer one: the student counts as a debtor from then on.
+ * the payment day, then a firmer one: the student counts as a debtor from then on. Written as a
+ * few plain sentences, since the chats are the students' (aged 9 to 16) as well as their parents'.
  */
 export function formatPaymentReminder(reminder: {
   studentName: string
@@ -171,41 +184,58 @@ export function formatPaymentReminder(reminder: {
   unpaidCycles: number
   amount: number
 }): string {
-  const day = formatLessonDay(new Date(reminder.dueDate))
-  const headline = {
-    upcoming: `🔔 <b>${reminder.daysLeft} kundan soʻng toʻlov kuni</b>`,
-    due: '🔔 <b>Bugun toʻlov kuni</b>',
-    overdue: `⏰ <b>Toʻlov kuni ${-reminder.daysLeft} kun oldin oʻtdi</b>`,
-    debtor: '❗️ <b>Toʻlov kechiktirilmoqda</b>',
+  const name = `<b>${escapeHtml(reminder.studentName)}</b>`
+  const day = dayInSentence(new Date(reminder.dueDate))
+  const late = -reminder.daysLeft
+  const sum = reminder.amount > 0 ? `<b>${formatSum(reminder.amount)}</b>` : null
+  const months = reminder.unpaidCycles > 1 ? ` (${reminder.unpaidCycles} oy uchun)` : ''
+
+  const message = {
+    upcoming: [
+      '🔔 <b>Toʻlov kuni yaqinlashmoqda</b>',
+      '',
+      `Assalomu alaykum! ${name}ning oylik toʻlov kuni ${reminder.daysLeft} kundan keyin — ${day}.`,
+      ...(sum ? [`Toʻlov summasi: ${sum}.`] : []),
+      '',
+      'Iltimos, toʻlovni oʻz vaqtida tayyorlab qoʻying. Rahmat! 😊',
+    ],
+    due: [
+      '🔔 <b>Bugun toʻlov kuni</b>',
+      '',
+      `Assalomu alaykum! Bugun ${name}ning oylik toʻlov kuni.`,
+      ...(sum ? [`Toʻlov summasi: ${sum}.`] : []),
+      '',
+      'Iltimos, toʻlovni bugun amalga oshiring yoki markazga olib keling. Rahmat! 😊',
+    ],
+    overdue: [
+      '⏰ <b>Toʻlovni eslatib qoʻyamiz</b>',
+      '',
+      `Assalomu alaykum! ${name}ning shu oylik toʻlov kuni ${day} edi — undan beri ${late} kun oʻtdi.`,
+      ...(sum ? [`Toʻlov summasi: ${sum}${months}.`] : []),
+      '',
+      'Iltimos, imkoningiz boʻlishi bilan toʻlovni amalga oshiring yoki markazga olib keling.',
+      'Agar allaqachon toʻlagan boʻlsangiz, bu xabarga eʼtibor bermang. Rahmat!',
+    ],
+    debtor: [
+      '❗️ <b>Toʻlov kechikmoqda</b>',
+      '',
+      `Assalomu alaykum! ${name}ning toʻlov kuni ${day} edi, undan beri ${late} kun oʻtdi, lekin toʻlov hali qilinmagan.`,
+      ...(sum ? [`Toʻlanmagan summa: ${sum}${months}.`] : months ? [`Toʻlanmagan oylar: ${reminder.unpaidCycles} ta.`] : []),
+      '',
+      'Iltimos, toʻlovni tezroq amalga oshiring. Savolingiz boʻlsa, markazga yoki shu chatga yozing.',
+    ],
   }[reminder.stage]
-  const ask = {
-    upcoming: 'Iltimos, keyingi oy uchun toʻlovni oʻz vaqtida tayyorlab qoʻying.',
-    due: 'Iltimos, bugun kelgusi oy uchun toʻlovni amalga oshiring yoki markazga olib keling.',
-    overdue: 'Iltimos, toʻlovni imkon qadar tezroq amalga oshiring yoki markazga olib keling.',
-    debtor: `Toʻlov kunidan ${-reminder.daysLeft} kun oʻtdi — hisobingizda qarzdorlik bor. Iltimos, toʻlovni zudlik bilan amalga oshiring.`,
-  }[reminder.stage]
-  return [
-    headline,
-    `Oʻquvchi: <b>${escapeHtml(reminder.studentName)}</b>`,
-    '',
-    `📅 Toʻlov kuni: ${day}`,
-    ...(reminder.amount > 0 ? [`💰 Summa: <b>${formatSum(reminder.amount)}</b>`] : []),
-    ...(reminder.unpaidCycles > 1 ? [`Toʻlanmagan oylar: ${reminder.unpaidCycles} ta`] : []),
-    '',
-    ask,
-  ].join('\n')
+  return message.join('\n')
 }
 
-/** "The student didn't come to today's lesson" -- sent when the teacher presses the button. */
+/** "The student didn't come to the lesson" -- sent when the teacher presses the button. */
 export function formatAbsenceNotice(absence: { studentName: string; groupName: string; date: Date }): string {
   return [
-    '❗️ <b>Oʻquvchi darsga kelmadi</b>',
-    `Oʻquvchi: <b>${escapeHtml(absence.studentName)}</b>`,
-    `Guruh: ${escapeHtml(absence.groupName)}`,
+    '❗️ <b>Darsga kelmadi</b>',
     '',
-    `📅 ${formatLessonDay(absence.date)}`,
+    `Assalomu alaykum! ${namesInSentence([absence.studentName])} ${dayInSentence(absence.date)} kuni <b>${escapeHtml(absence.groupName)}</b> guruhidagi darsga kelmadi.`,
     '',
-    'Iltimos, sababini oʻqituvchiga yoki markazga maʼlum qiling.',
+    'Hammasi joyidami? Iltimos, sababini ustozga aytib qoʻying — shu chatga yozsangiz ham boʻladi.',
   ].join('\n')
 }
 
@@ -254,16 +284,18 @@ export function formatHomeworkReceived(receipt: {
   voiceCount: number
   videoCount: number
 }): string {
+  const files = [
+    receipt.photoCount && `${receipt.photoCount} ta rasm`,
+    receipt.voiceCount && `${receipt.voiceCount} ta ovozli xabar`,
+    receipt.videoCount && `${receipt.videoCount} ta video`,
+  ].filter(Boolean) as string[]
+  const filesText = files.length > 1 ? `${files.slice(0, -1).join(', ')} va ${files[files.length - 1]}` : (files[0] ?? 'fayllar')
   return [
-    '📥 <b>Uyga vazifa qabul qilindi</b>',
-    ...(receipt.studentName ? [`👤 Oʻquvchi: <b>${escapeHtml(receipt.studentName)}</b>`] : []),
-    `📅 ${formatLessonDay(receipt.date)}${receipt.topic ? ` · ${escapeHtml(receipt.topic)}` : ''}`,
-    ...(receipt.taskName ? [`📌 Vazifa: <b>${escapeHtml(receipt.taskName)}</b>`] : []),
-    ...(receipt.photoCount ? [`🖼 Rasmlar: ${receipt.photoCount} ta`] : []),
-    ...(receipt.voiceCount ? [`🎤 Ovozli xabarlar: ${receipt.voiceCount} ta`] : []),
-    ...(receipt.videoCount ? [`🎬 Videolar: ${receipt.videoCount} ta`] : []),
+    '📥 <b>Vazifa qabul qilindi</b>',
     '',
-    'Ustoz tekshirgach, natija shu yerga keladi. Yuborganlaringizni ilovada koʻrish yoki oʻchirish mumkin.',
+    `Rahmat! ${homeworkInSentence(receipt)} uchun ${filesText} qabul qilindi. ✅`,
+    '',
+    'Ustoz tekshirgach, natijasini shu yerda koʻrasiz. Yuborganlaringizni ilovada koʻrish yoki oʻchirish mumkin.',
     ...(receipt.otherTasks
       ? ['', 'Boshqa vazifa uchun boʻlsa: ilovada oʻsha vazifani ochib, «Botda yozish» tugmasini bosing va qayta yuboring.']
       : []),
@@ -299,14 +331,15 @@ export function formatHomeworkDeadlinePassed(homework: {
   taskName?: string | null
   closesAt: Date | null
 }): string {
+  const which = homeworkInSentence(homework)
   return [
-    '⏰ <b>Topshirish muddati tugagan</b>',
-    ...(homework.studentName ? [`👤 Oʻquvchi: <b>${escapeHtml(homework.studentName)}</b>`] : []),
-    `📅 ${formatLessonDay(homework.date)}${homework.topic ? ` · ${escapeHtml(homework.topic)}` : ''}`,
-    ...(homework.taskName ? [`📌 Vazifa: <b>${escapeHtml(homework.taskName)}</b>`] : []),
-    ...(homework.closesAt ? [`Muddat: ${formatDeadline(homework.closesAt)} gacha edi`] : []),
+    '⏰ <b>Vazifa muddati tugagan</b>',
     '',
-    'Afsuski, bu vazifa endi qabul qilinmaydi. Keyingi vazifani oʻz vaqtida topshiring 💪',
+    homework.closesAt
+      ? `Afsuski, ${which} uchun topshirish vaqti ${timeInSentence(homework.closesAt)} da tugagan edi, shuning uchun endi qabul qilinmaydi. 😔`
+      : `Afsuski, ${which} uchun topshirish vaqti tugagan, shuning uchun endi qabul qilinmaydi. 😔`,
+    '',
+    'Hechqisi yoʻq — keyingi vazifani oʻz vaqtida yuboring, siz uddalaysiz! 💪',
   ].join('\n')
 }
 
@@ -322,13 +355,25 @@ export function formatHomeworkReview(review: {
   status: 'CHECKED' | 'RETURNED'
   comment: string | null
 }): string {
+  const which = homeworkInSentence(review, 'ni')
+  const comment = review.comment ? ['', `💬 Ustozning izohi: ${escapeHtml(review.comment)}`] : []
+  if (review.status === 'CHECKED') {
+    return [
+      '✅ <b>Vazifa tekshirildi</b>',
+      '',
+      `Barakalla! Ustoz ${which} tekshirib chiqdi.`,
+      ...comment,
+      '',
+      'Shunday davom eting! 🌟',
+    ].join('\n')
+  }
   return [
-    review.status === 'CHECKED' ? '✅ <b>Uyga vazifa tekshirildi</b>' : '🔁 <b>Uyga vazifani qayta ishlash kerak</b>',
-    `Oʻquvchi: <b>${escapeHtml(review.studentName)}</b>`,
-    `📅 ${formatLessonDay(review.date)}${review.topic ? ` · ${escapeHtml(review.topic)}` : ''}`,
-    ...(review.taskName ? [`📌 Vazifa: <b>${escapeHtml(review.taskName)}</b>`] : []),
-    ...(review.comment ? ['', `💬 Ustoz: ${escapeHtml(review.comment)}`] : []),
-    ...(review.status === 'RETURNED' ? ['', 'Xatolarni tuzatib, shu vazifaga qaytadan yuboring.'] : []),
+    '🔁 <b>Vazifani biroz tuzatish kerak</b>',
+    '',
+    `Ustoz ${which} koʻrib chiqdi va tuzatish uchun qaytardi.`,
+    ...comment,
+    '',
+    'Xatolarni tuzatib, shu vazifaga qaytadan yuboring. Siz uddalaysiz! 💪',
   ].join('\n')
 }
 
