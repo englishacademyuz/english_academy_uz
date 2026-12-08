@@ -1,4 +1,4 @@
-import { Bot } from 'grammy'
+import { Bot, InlineKeyboard } from 'grammy'
 import type { UserFromGetMe } from 'grammy/types'
 import { prisma } from '@tashkurgan/db'
 import {
@@ -15,6 +15,10 @@ import {
   redeemLinkingCode,
   chatAccess,
   chooseChatStudent,
+  connectGroupChat,
+  forgetGroupChat,
+  moveGroupChat,
+  renameGroupChat,
   type ChampionAnnouncement,
   type Recipient,
   type StoredPhoto,
@@ -64,6 +68,22 @@ export type BotOptions = {
   fileStore?: HomeworkFileStore
   /** How long to wait for the rest of an album before confirming it (tests use 0). */
   homeworkReceiptDelayMs?: number
+}
+
+/**
+ * A button for a message: in a private chat the Mini App button it always had; in a group's own
+ * Telegram chat a plain t.me link that opens the Mini App at `startParam` (Telegram allows Mini App
+ * buttons in private chats only; the link needs the bot's Mini App turned on in BotFather).
+ */
+function buttonFor(bot: Bot<BotContext>, recipient: Recipient, privateKeyboard: InlineKeyboard | null, label: string, startParam: string) {
+  if (!recipient.groupChat) return privateKeyboard ? { reply_markup: privateKeyboard } : {}
+  let username: string
+  try {
+    username = bot.botInfo.username
+  } catch {
+    return {}
+  }
+  return { reply_markup: new InlineKeyboard().url(label, `https://t.me/${username}?startapp=${startParam}`) }
 }
 
 /** Image files sent "as a file" (uncompressed) count as homework photos too. */
@@ -279,6 +299,36 @@ export function createBot(token: string, options: BotOptions = {}) {
     )
   }
 
+  // --- A group's own Telegram chat ---------------------------------------------------------------
+  // The bot only posts there. It listens for nothing but its own membership, the chat's renames and
+  // upgrades, and the /start its "add to group" link sends with the connect code.
+
+  // Removed from a chat (or the chat deleted): no group posts there any more.
+  bot.on('my_chat_member', async (ctx, next) => {
+    const status = ctx.myChatMember.new_chat_member.status
+    if (ctx.chat.type !== 'private' && (status === 'left' || status === 'kicked')) await forgetGroupChat(String(ctx.chat.id))
+    await next()
+  })
+
+  const groupChats = bot.chatType(['group', 'supergroup'])
+  // Telegram turned the group into a supergroup: same chat, new id.
+  groupChats.on('message:migrate_to_chat_id', async (ctx) => {
+    await moveGroupChat(String(ctx.chat.id), String(ctx.message.migrate_to_chat_id))
+  })
+  groupChats.on('message:new_chat_title', async (ctx) => {
+    await renameGroupChat(String(ctx.chat.id), ctx.message.new_chat_title)
+  })
+  groupChats.command('start', async (ctx) => {
+    const code = ctx.match.trim()
+    const result = code ? await connectGroupChat(code, String(ctx.chat.id), ctx.chat.title) : ({ status: 'unknown' } as const)
+    if (result.status === 'linked') await ctx.reply(fmt.formatGroupChatLinked(result.groupName, result.previousGroupName), { parse_mode: 'HTML' })
+    else if (result.status === 'expired') await ctx.reply(fmt.formatGroupChatCodeExpired())
+    else await ctx.reply(fmt.formatGroupChatHowTo(), { parse_mode: 'HTML' })
+  })
+  // Everything else in a group chat is the members' own talk: not for the bot.
+  groupChats.use(() => {})
+  bot.chatType('channel').use(() => {})
+
   bot.command(['start', 'menu'], async (ctx) => {
     const access = await chatAccess(String(ctx.chat.id))
     if (access) {
@@ -417,11 +467,12 @@ export async function announceQuiz(
   recipients: Recipient[],
   quiz: QuizAnnouncement,
 ) {
-  for (const { chatId, studentNames } of recipients) {
+  for (const recipient of recipients) {
+    const { chatId, studentNames } = recipient
     try {
-      await bot.api.sendMessage(chatId, fmt.formatQuizAnnouncement({ ...quiz, studentNames }), {
+      await bot.api.sendMessage(chatId, recipient.groupChat ? fmt.formatGroupQuiz(quiz) : fmt.formatQuizAnnouncement({ ...quiz, studentNames }), {
         parse_mode: 'HTML',
-        reply_markup: quizStartKeyboard(miniAppUrl, quiz.quizId),
+        ...buttonFor(bot, recipient, quizStartKeyboard(miniAppUrl, quiz.quizId), '▶️ Testni boshlash', `quiz_${quiz.quizId}`),
       })
     } catch (err) {
       console.error(`Quiz announcement to chat ${chatId} failed:`, err)
@@ -436,11 +487,12 @@ export async function announceSmartGame(
   recipients: Recipient[],
   game: SmartAnnouncement,
 ) {
-  for (const { chatId, studentNames } of recipients) {
+  for (const recipient of recipients) {
+    const { chatId, studentNames } = recipient
     try {
-      await bot.api.sendMessage(chatId, fmt.formatSmartAnnouncement({ ...game, studentNames }), {
+      await bot.api.sendMessage(chatId, recipient.groupChat ? fmt.formatGroupSmartGame(game) : fmt.formatSmartAnnouncement({ ...game, studentNames }), {
         parse_mode: 'HTML',
-        ...(miniAppUrl ? { reply_markup: smartStartKeyboard(miniAppUrl, game.gameId) } : {}),
+        ...buttonFor(bot, recipient, miniAppUrl ? smartStartKeyboard(miniAppUrl, game.gameId) : null, '🎮 Oʻynash', `smart_${game.gameId}`),
       })
     } catch (err) {
       console.error(`SMART announcement to chat ${chatId} failed:`, err)
@@ -455,11 +507,12 @@ export async function announceLessonChange(
   recipients: Recipient[],
   change: LessonChangeAnnouncement,
 ) {
-  for (const { chatId, studentNames } of recipients) {
+  for (const recipient of recipients) {
+    const { chatId, studentNames } = recipient
     try {
-      await bot.api.sendMessage(chatId, fmt.formatLessonChange({ ...change, studentNames }), {
+      await bot.api.sendMessage(chatId, recipient.groupChat ? fmt.formatGroupLessonChange(change) : fmt.formatLessonChange({ ...change, studentNames }), {
         parse_mode: 'HTML',
-        ...(miniAppUrl ? { reply_markup: openMiniAppKeyboard(miniAppUrl) } : {}),
+        ...buttonFor(bot, recipient, miniAppUrl ? openMiniAppKeyboard(miniAppUrl) : null, '📚 Ilovani ochish', 'lessons'),
       })
     } catch (err) {
       console.error(`Lesson change announcement to chat ${chatId} failed:`, err)
@@ -566,13 +619,20 @@ const CAPTION_LIMIT = 1024
 export async function announceAnnouncement(
   bot: Bot<BotContext>,
   miniAppUrl: string,
-  chatIds: string[],
+  recipients: Recipient[],
   announcement: AnnouncementBroadcast,
 ): Promise<SentMessage[]> {
-  const text = fmt.formatAnnouncement(announcement)
-  const button = miniAppUrl ? { reply_markup: openAnnouncementKeyboard(miniAppUrl, announcement.id) } : {}
   const sent: SentMessage[] = []
-  for (const chatId of chatIds) {
+  for (const recipient of recipients) {
+    const { chatId } = recipient
+    const text = recipient.groupChat ? fmt.formatGroupAnnouncement(announcement) : fmt.formatAnnouncement(announcement)
+    const button = buttonFor(
+      bot,
+      recipient,
+      miniAppUrl ? openAnnouncementKeyboard(miniAppUrl, announcement.id) : null,
+      '📖 Ilovada ochish',
+      `news_${announcement.id}`,
+    )
     try {
       if (announcement.imageFileId && text.length <= CAPTION_LIMIT) {
         const photo = await bot.api.sendPhoto(chatId, announcement.imageFileId, { caption: text, parse_mode: 'HTML', ...button })
@@ -616,14 +676,25 @@ export async function announceChampions(
   recipients: Recipient[],
   champions: ChampionAnnouncement,
 ) {
-  for (const { chatId, studentNames } of recipients) {
+  for (const recipient of recipients) {
+    const { chatId, studentNames } = recipient
     try {
-      await bot.api.sendMessage(chatId, fmt.formatChampionAnnouncement({ ...champions, studentNames }), {
+      await bot.api.sendMessage(chatId, recipient.groupChat ? fmt.formatGroupChampions(champions) : fmt.formatChampionAnnouncement({ ...champions, studentNames }), {
         parse_mode: 'HTML',
-        ...(miniAppUrl ? { reply_markup: openHomeKeyboard(miniAppUrl) } : {}),
+        ...buttonFor(bot, recipient, miniAppUrl ? openHomeKeyboard(miniAppUrl) : null, '🏆 Reytingni koʻrish', 'rating'),
       })
     } catch (err) {
       console.error(`Champion announcement to chat ${chatId} failed:`, err)
     }
   }
+}
+
+/** A group's chat was unlinked in the admin panel: the bot says so and leaves it. */
+export async function leaveGroupChat(bot: Bot<BotContext>, chatId: string, groupName: string) {
+  try {
+    await bot.api.sendMessage(chatId, fmt.formatGroupChatDisconnected(groupName), { parse_mode: 'HTML' })
+  } catch (err) {
+    console.error(`Goodbye to group chat ${chatId} failed:`, err)
+  }
+  await bot.api.leaveChat(chatId).catch((err) => console.error(`Leaving group chat ${chatId} failed:`, err))
 }

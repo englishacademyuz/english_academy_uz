@@ -69,6 +69,9 @@ export type Group = {
   homeworkSubmissionEnabled: boolean
   status: string
   archivedAt?: string | null
+  /** The group's own Telegram group chat, where the bot posts the group's news; null when none is linked. */
+  telegramChatId?: string | null
+  telegramChatTitle?: string | null
   level?: Level
   teacher?: Teacher
   enrollments?: Enrollment[]

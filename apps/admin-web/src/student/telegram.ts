@@ -53,3 +53,23 @@ export function haptic(kind: 'tap' | 'success' | 'error') {
   if (kind === 'tap') h.impactOccurred('light')
   else h.notificationOccurred(kind)
 }
+
+/**
+ * Where a "t.me/<bot>?startapp=…" link asked to open the app -- the links the bot posts in a
+ * group's own Telegram chat (Mini App buttons work in private chats only). Read from the signed
+ * launch data; empty when the app was opened any other way.
+ */
+export function startParam(): string {
+  return new URLSearchParams(initData()).get('start_param') ?? ''
+}
+
+/** The screen a start parameter names: "quiz_<id>", "smart_<id>", "news_<id>", "lessons", "rating". */
+export function startScreen(param: string): string | null {
+  const [, kind, id] = /^([a-z]+)(?:_([A-Za-z0-9_-]+))?$/.exec(param) ?? []
+  if (kind === 'quiz' && id) return `/student/quizzes/${id}`
+  if (kind === 'smart' && id) return `/student/smart/${id}`
+  if (kind === 'news' && id) return `/student/news/${id}`
+  if (kind === 'lessons') return '/student/lessons'
+  if (kind === 'rating') return '/student/rating'
+  return null
+}

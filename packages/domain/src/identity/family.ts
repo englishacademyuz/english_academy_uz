@@ -32,8 +32,12 @@ export async function studentChatIds(studentId: string): Promise<string[]> {
   return links.map((l) => l.chatId)
 }
 
-/** A chat to notify, and whose news it is -- a family chat gets one message naming every sibling it concerns. */
-export type Recipient = { chatId: string; studentNames: string[] }
+/**
+ * A chat to notify, and whose news it is -- a family chat gets one message naming every sibling it
+ * concerns. `groupChat` marks a group's own Telegram group chat: it names nobody, and its buttons
+ * must be plain links (Telegram allows Mini App buttons in private chats only).
+ */
+export type Recipient = { chatId: string; studentNames: string[]; groupChat?: boolean }
 
 /** The chats of the given students (siblings' chats included), each once with the names of the students it's for. */
 async function recipientsFor(students: Array<{ id: string; firstName: string; lastName: string; familyId: string | null }>) {
@@ -65,13 +69,20 @@ async function recipientsFor(students: Array<{ id: string; firstName: string; la
   return [...namesByChat].map(([chatId, studentNames]): Recipient => ({ chatId, studentNames }))
 }
 
-/** Every chat (student, parent or a sibling's) of a student currently in the group. */
+/**
+ * Every chat (student, parent or a sibling's) of a student currently in the group -- and the
+ * group's own Telegram group chat, when one is linked. For news the whole group shares only.
+ */
 export async function groupRecipients(groupId: string): Promise<Recipient[]> {
-  const students = await prisma.student.findMany({
-    where: { enrollments: { some: { groupId, status: 'ACTIVE' } } },
-    select: { id: true, firstName: true, lastName: true, familyId: true },
-  })
-  return recipientsFor(students)
+  const [students, group] = await Promise.all([
+    prisma.student.findMany({
+      where: { enrollments: { some: { groupId, status: 'ACTIVE' } } },
+      select: { id: true, firstName: true, lastName: true, familyId: true },
+    }),
+    prisma.group.findUnique({ where: { id: groupId }, select: { telegramChatId: true } }),
+  ])
+  const own = await recipientsFor(students)
+  return group?.telegramChatId ? [...own, { chatId: group.telegramChatId, studentNames: [], groupChat: true }] : own
 }
 
 /** Every chat (student, parent or a sibling's) of the given students. */

@@ -19,6 +19,7 @@ import {
   announcePaymentReminder,
   announceQuiz,
   announceSmartGame,
+  leaveGroupChat,
   announceStaffMessage,
   createBot,
   retractAnnouncement,
@@ -54,6 +55,12 @@ const app = await buildApp({
     ? {
         send: (chatIds, announcement) => announceAnnouncement(bot, config.miniAppUrl, chatIds, announcement),
         retract: (messages) => retractAnnouncement(bot, messages),
+      }
+    : undefined,
+  groupChatBot: bot
+    ? {
+        username: () => (bot.isInited() ? bot.botInfo.username : null),
+        leave: (chatId, groupName) => leaveGroupChat(bot, chatId, groupName),
       }
     : undefined,
   homeworkFileStore: fileStore,

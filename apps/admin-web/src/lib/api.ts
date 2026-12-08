@@ -168,6 +168,9 @@ export const groups = {
   update: (id: string, data: Partial<GroupInput>) => patch<Group>(`/groups/${id}`, data),
   // Archives the group server-side: history stays, the future timetable is cleared.
   remove: (id: string) => del<{ ok: true }>(`/groups/${id}`),
+  /** An "add the bot to a Telegram group" link that links the chat it is added to (valid for an hour). */
+  telegramChatLink: (id: string) => post<{ url: string; expiresAt: string }>(`/groups/${id}/telegram-chat/link`),
+  unlinkTelegramChat: (id: string) => del<{ ok: true }>(`/groups/${id}/telegram-chat`),
 }
 
 type NotifyResult = { notifiedChats: number | null }

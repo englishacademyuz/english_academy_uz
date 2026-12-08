@@ -80,7 +80,8 @@ describe('announcements', () => {
       telegramBotToken: TEST_BOT_TOKEN,
       homeworkFileStore: store,
       announcementNotifier: {
-        async send(chatIds, announcement) {
+        async send(recipients, announcement) {
+          const chatIds = recipients.map((r) => r.chatId)
           sent.push({ chatIds, announcement })
           return chatIds.map((chatId) => ({ chatId, messageId: nextMessageId++ }))
         },

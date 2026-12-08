@@ -20,6 +20,11 @@ export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
+/** "Salom, <b>Ali</b>!" -- or, in a group's own Telegram chat (no names), "Salom, aziz oʻquvchilar!". */
+function hello(word: string, names: string[]): string {
+  return names.length ? `${word}, ${namesInSentence(names)}!` : `${word}, aziz oʻquvchilar!`
+}
+
 /** Whose news a group-wide message is -- a phone siblings share may get it for more than one. */
 function forStudents(names: string[]): string {
   return names.length > 1
@@ -37,7 +42,7 @@ export function formatQuizAnnouncement(quiz: {
   return [
     `🧠 <b>Yangi test: ${escapeHtml(quiz.title)}</b>`,
     '',
-    `Salom, ${namesInSentence(quiz.studentNames)}! Ustoz sizga yangi test yubordi. Unda ${quiz.questionCount} ta savol bor, ${quiz.maxPoints} ballgacha olishingiz mumkin.`,
+    `${hello('Salom', quiz.studentNames)} Ustoz sizga yangi test yubordi. Unda ${quiz.questionCount} ta savol bor, ${quiz.maxPoints} ballgacha olishingiz mumkin.`,
     '',
     `⏳ Testni <b>${timeInSentence(quiz.deadline)}</b> gacha ishlang.`,
     'Faqat bitta urinish bor — shoshilmang, diqqat bilan ishlang. Omad! 🍀',
@@ -55,7 +60,7 @@ export function formatSmartAnnouncement(game: {
   return [
     `🎮 <b>Yangi SMART oʻyini: ${escapeHtml(game.title)}</b>`,
     '',
-    `Salom, ${namesInSentence(game.studentNames)}! Ustoz yangi ${game.kind === 'VOCABULARY' ? 'soʻz oʻyini' : 'test oʻyini'} yubordi: ${game.questionCount} ta savol, ${game.maxPoints} ballgacha yutish mumkin.`,
+    `${hello('Salom', game.studentNames)} Ustoz yangi ${game.kind === 'VOCABULARY' ? 'soʻz oʻyini' : 'test oʻyini'} yubordi: ${game.questionCount} ta savol, ${game.maxPoints} ballgacha yutish mumkin.`,
     '',
     `⏳ <b>${timeInSentence(game.deadline)}</b> gacha oʻynang.`,
     'Qancha tez va toʻgʻri javob bersangiz, shuncha koʻp ball olasiz! 🚀',
@@ -120,7 +125,7 @@ export function formatLessonChange(change: {
     return [
       `🔁 <b>Dars odatdagi vaqtida boʻladi</b>`,
       '',
-      `Assalomu alaykum, ${namesInSentence(change.studentNames)}! ${group} guruhining darsi boshqa kunga koʻchirilgan edi — endi u bekor qilindi.`,
+      `${hello('Assalomu alaykum', change.studentNames)} ${group} guruhining darsi boshqa kunga koʻchirilgan edi — endi u bekor qilindi.`,
       '',
       `Dars odatdagidek boʻladi: <b>${dayInSentence(change.originalDate)}, soat ${change.regularTime}</b>. Kutamiz! 😊`,
     ].join('\n')
@@ -128,7 +133,7 @@ export function formatLessonChange(change: {
   return [
     `📅 <b>Dars vaqti oʻzgardi</b>`,
     '',
-    `Assalomu alaykum, ${namesInSentence(change.studentNames)}! ${group} guruhining darsi boshqa vaqtga koʻchirildi.`,
+    `${hello('Assalomu alaykum', change.studentNames)} ${group} guruhining darsi boshqa vaqtga koʻchirildi.`,
     '',
     `❌ Oldin: <s>${dayInSentence(change.originalDate)}, soat ${change.regularTime}</s>`,
     `✅ Endi: <b>${dayInSentence(change.newDate)}, soat ${change.newTime}</b>`,
@@ -454,10 +459,130 @@ export function formatChampionAnnouncement(a: {
   return [
     `👑 <b>${capitalized} oyi chempioni!</b>`,
     `Guruh: <b>${escapeHtml(a.groupName)}</b>`,
-    forStudents(a.studentNames),
+    // A group's own chat names nobody.
+    ...(a.studentNames.length ? [forStudents(a.studentNames)] : []),
     '',
     ...a.winners.map((w) => `🏆 <b>${escapeHtml(shortName(w))}</b> — ${ballText(w.points)}`),
     '',
     `${nextMonth.charAt(0).toUpperCase() + nextMonth.slice(1)}da ballar yana 0 dan boshlandi — bu oy chempion siz boʻlishingiz mumkin! 💪`,
   ].join('\n')
+}
+
+// --- A group's own Telegram chat ----------------------------------------------------------------
+
+/** The bot was added with a valid link: the chat now gets the group's news. */
+export function formatGroupChatLinked(groupName: string, previousGroupName: string | null): string {
+  return [
+    `✅ <b>Ulandi!</b> Bu Telegram guruh endi <b>${escapeHtml(groupName)}</b> guruhiniki.`,
+    ...(previousGroupName ? ['', `Avval <b>${escapeHtml(previousGroupName)}</b> guruhiga ulangan edi — u yerdan uzildi.`] : []),
+    '',
+    'Bu yerga yangi testlar, SMART oʻyinlar, eʼlonlar va dars vaqti oʻzgarishlari haqida xabarlar keladi.',
+    'Toʻlov, davomat va baholar esa faqat har bir oʻquvchining shaxsiy chatiga yuboriladi. 🔒',
+  ].join('\n')
+}
+
+export function formatGroupChatCodeExpired(): string {
+  return '⏳ Bu ulash havolasining muddati tugagan. Iltimos, admin paneldagi guruh sozlamalaridan yangi havola oling.'
+}
+
+/** Added by hand, or with a wrong link. */
+export function formatGroupChatHowTo(): string {
+  return [
+    '👋 Salom! Men bu Telegram guruhni oʻquv markazidagi guruh bilan bogʻlay olaman.',
+    '',
+    'Buning uchun admin panelda guruhni oching → <b>Tahrirlash</b> → <b>Telegram guruhni ulash</b> tugmasini bosing va shu guruhni tanlang.',
+  ].join('\n')
+}
+
+/** Unlinked from the admin panel -- said just before the bot leaves. */
+export function formatGroupChatDisconnected(groupName: string): string {
+  return `Bu Telegram guruh <b>${escapeHtml(groupName)}</b> guruhidan uzildi. Endi bu yerga xabar yubormayman. Xayr! 👋`
+}
+
+// --- Notices in a group's own Telegram chat -----------------------------------------------------
+// Short and loud, the way the centre writes to its groups: each line a bold, capitalised quote.
+//
+//   ┃ BOTGA TEST JO'NATILDI! 📌📌📌
+//
+//   ┃ MUDDAT: 08.12.2026  23:59 GACHA
+
+const PINS = '📌📌📌'
+
+/** Lines as Telegram quotes, bold and in capitals, a blank line apart. */
+function groupQuotes(lines: string[]): string {
+  return lines.map((line) => `<blockquote><b>${escapeHtml(line.toUpperCase())}</b></blockquote>`).join('\n\n')
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** "08.12.2026" -- a calendar day (stored as UTC midnight). */
+function numericDay(date: Date): string {
+  return `${pad2(date.getUTCDate())}.${pad2(date.getUTCMonth() + 1)}.${date.getUTCFullYear()}`
+}
+
+/** "08.12.2026  23:59" -- a moment, in Tashkent time. */
+function numericTime(date: Date): string {
+  const local = new Date(date.getTime() + TASHKENT_OFFSET_MS)
+  return `${numericDay(local)}  ${pad2(local.getUTCHours())}:${pad2(local.getUTCMinutes())}`
+}
+
+/** A lesson's test was sent. */
+export function formatGroupQuiz(quiz: { deadline: Date }): string {
+  return groupQuotes([`Botga test jo'natildi! ${PINS}`, `Muddat: ${numericTime(quiz.deadline)} gacha`])
+}
+
+/** A SMART game was sent: a test game is the grammar test, a word game the vocabulary test. */
+export function formatGroupSmartGame(game: { kind: 'VOCABULARY' | 'TEST'; deadline: Date }): string {
+  const what = game.kind === 'VOCABULARY' ? 'vocabulary test' : 'grammar test'
+  return groupQuotes([`Botga ${what} jo'natildi! ${PINS}`, `Muddat: ${numericTime(game.deadline)} gacha`])
+}
+
+/** A lesson moved to another day or time, or back to its usual one. */
+export function formatGroupLessonChange(change: {
+  kind: 'moved' | 'restored'
+  originalDate: Date
+  regularTime: string
+  newDate: Date
+  newTime: string
+  reason: string | null
+}): string {
+  if (change.kind === 'restored') {
+    return groupQuotes([`Dars odatdagi vaqtida bo'ladi! ${PINS}`, `Vaqt: ${numericDay(change.originalDate)}  ${change.regularTime}`])
+  }
+  return groupQuotes([
+    `Dars vaqti o'zgardi! ${PINS}`,
+    `Yangi vaqt: ${numericDay(change.newDate)}  ${change.newTime}`,
+    `Oldin: ${numericDay(change.originalDate)}  ${change.regularTime}`,
+    ...(change.reason ? [`Sabab: ${change.reason}`] : []),
+  ])
+}
+
+const GROUP_ANNOUNCEMENT_HEADLINE = { NEWS: 'Yangilik', EVENT: 'Tadbir', ORGANIZATIONAL: "E'lon" } as const
+
+/** News, an event or a notice: the headline and title loud, the text itself as written. */
+export function formatGroupAnnouncement(announcement: {
+  kind: keyof typeof GROUP_ANNOUNCEMENT_HEADLINE
+  title: string
+  body: string
+  eventAt: Date | null
+  amount: number | null
+}): string {
+  return [
+    groupQuotes([
+      `${GROUP_ANNOUNCEMENT_HEADLINE[announcement.kind]}! ${PINS}`,
+      announcement.title,
+      ...(announcement.eventAt ? [`Sana: ${numericTime(announcement.eventAt)}`] : []),
+      ...(announcement.amount ? [`Har bir o'quvchidan: ${formatSum(announcement.amount)}`] : []),
+    ]),
+    '',
+    escapeHtml(announcement.body),
+  ].join('\n')
+}
+
+/** Last month's champion(s). */
+export function formatGroupChampions(a: { month: number; winners: Array<{ firstName: string; lastName: string; points: number }> }): string {
+  return groupQuotes([
+    `${UZ_MONTHS[a.month - 1]} oyi chempioni! 🏆🏆🏆`,
+    ...a.winners.map((w) => `${w.firstName} ${w.lastName.charAt(0)}. — ${ballText(w.points)}`),
+  ])
 }

@@ -331,9 +331,15 @@ model Group {
   // Set when an admin deletes the group. It is archived, never removed: its
   // past lessons, marks and points stay as history (see archiveGroup).
   archivedAt                DateTime?
+  // The group's own Telegram group chat (students and parents together): the bot posts the
+  // group's news there -- new tests and games, announcements, lesson moves. Linked with a
+  // one-time code (GroupChatCode); one Telegram chat serves one group at most.
+  telegramChatId            String?     @unique
+  telegramChatTitle         String?
   createdAt                 DateTime    @default(now())
   updatedAt                 DateTime    @updatedAt
 
+  chatCode          GroupChatCode?
   enrollments       Enrollment[]
   lessonSessions    LessonSession[]
   assessments       Assessment[]
@@ -346,6 +352,18 @@ model Group {
   words             GroupWord[]
 
   @@map("groups")
+}
+
+// A one-time code linking a group to a Telegram group chat: it rides in the bot's "add to group"
+// link (t.me/<bot>?startgroup=<code>) and comes back when the bot is added. A new code replaces the old.
+model GroupChatCode {
+  code      String   @id
+  groupId   String   @unique
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("group_chat_codes")
 }
 
 // Time-bounded membership of a Student in a Group. `subjectId` is denormalized

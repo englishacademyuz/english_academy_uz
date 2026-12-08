@@ -1,8 +1,27 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '@tashkurgan/db'
-import { archiveGroup, assertCan, enrollStudent, endEnrollment, changeGroup } from '@tashkurgan/domain'
-import { ConflictError, NotFoundError } from '@tashkurgan/shared'
+import {
+  archiveGroup,
+  assertCan,
+  enrollStudent,
+  endEnrollment,
+  changeGroup,
+  disconnectGroupChat,
+  issueGroupChatCode,
+} from '@tashkurgan/domain'
+import { AppError, ConflictError, NotFoundError } from '@tashkurgan/shared'
+
+/**
+ * What the group routes need from the Telegram bot to link a group's own Telegram chat -- the bot
+ * in production; omitted (no bot) means a chat can't be linked.
+ */
+export type GroupChatBot = {
+  /** The bot's @username, once it has started. */
+  username(): string | null
+  /** Says goodbye in the chat and leaves it. */
+  leave(chatId: string, groupName: string): Promise<void>
+}
 
 const createSchema = z.object({
   levelId: z.string(),
@@ -47,7 +66,7 @@ async function subjectIdOfLevel(levelId: string) {
   return level.course.subjectId
 }
 
-export const groupRoutes: FastifyPluginAsync = async (app) => {
+export const groupRoutes: FastifyPluginAsync<{ chatBot?: GroupChatBot }> = async (app, opts) => {
   app.post('/groups', { preHandler: app.authenticate }, async (request) => {
     assertCan(request.actor!, { resource: 'group', action: 'manage' })
     const body = createSchema.parse(request.body)
@@ -104,6 +123,28 @@ export const groupRoutes: FastifyPluginAsync = async (app) => {
 
     assertCan(request.actor!, { resource: 'group', action: 'view', ownerTeacherId: group.teacherId })
     return group
+  })
+
+  // The group's own Telegram chat: an "add to group" link carrying a one-time code. Telegram asks
+  // which group to add the bot to, makes it an admin there, and the bot links the chat it lands in.
+  app.post('/groups/:id/telegram-chat/link', { preHandler: app.authenticate }, async (request) => {
+    assertCan(request.actor!, { resource: 'group', action: 'manage' })
+    const { id } = idParamsSchema.parse(request.params)
+    const username = opts.chatBot?.username()
+    if (!username) throw new AppError('The Telegram bot is not running', 503)
+    const { code, expiresAt } = await issueGroupChatCode(id)
+    return { url: `https://t.me/${username}?startgroup=${code}&admin=post_messages+delete_messages`, expiresAt }
+  })
+
+  app.delete('/groups/:id/telegram-chat', { preHandler: app.authenticate }, async (request) => {
+    assertCan(request.actor!, { resource: 'group', action: 'manage' })
+    const { id } = idParamsSchema.parse(request.params)
+    const unlinked = await disconnectGroupChat(id)
+    // In the background: the chat is already unlinked, a slow Telegram mustn't fail the request.
+    if (unlinked && opts.chatBot) {
+      opts.chatBot.leave(unlinked.chatId, unlinked.groupName).catch((err) => request.log.error({ err, groupId: id }, 'Leaving the group chat failed'))
+    }
+    return { ok: true }
   })
 
   app.post('/groups/:id/enrollments', { preHandler: app.authenticate }, async (request) => {

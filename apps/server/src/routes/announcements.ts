@@ -2,13 +2,14 @@ import type { FastifyPluginAsync } from 'fastify'
 import { z } from 'zod'
 import type { AnnouncementKind } from '@tashkurgan/db'
 import {
-  announcementChatIds,
+  announcementRecipients,
   announcementImageForStaff,
   createAnnouncement,
   deleteAnnouncement,
   listAnnouncementsForStaff,
   prepareAnnouncement,
   recordAnnouncementMessages,
+  type Recipient,
 } from '@tashkurgan/domain'
 import { AppError, ValidationError } from '@tashkurgan/shared'
 import { isSupportedImage, type HomeworkFileStore } from '../telegram/fileStore'
@@ -34,7 +35,7 @@ export type SentMessage = { chatId: string; messageId: number }
  * production, a no-op or spy in tests.
  */
 export type AnnouncementNotifier = {
-  send(chatIds: string[], announcement: AnnouncementBroadcast): Promise<SentMessage[]>
+  send(recipients: Recipient[], announcement: AnnouncementBroadcast): Promise<SentMessage[]>
   retract(messages: SentMessage[]): Promise<void>
 }
 
@@ -85,15 +86,15 @@ export const announcementRoutes: FastifyPluginAsync<{
     const { imageFileId, ...announcement } = await createAnnouncement(actor, input, stored)
 
     // Sent in the background -- a slow Telegram call mustn't fail the request.
-    const chatIds = await announcementChatIds(input.groupIds)
+    const recipients = await announcementRecipients(input.groupIds)
     notifier
-      .send(chatIds, { ...announcement, imageFileId })
+      .send(recipients, { ...announcement, imageFileId })
       .then(async (messages) => {
         if (!(await recordAnnouncementMessages(announcement.id, messages))) await notifier.retract(messages)
       })
       .catch((err) => request.log.error({ err, announcementId: announcement.id }, 'Announcement delivery failed'))
 
-    return { ...announcement, notifiedChats: chatIds.length }
+    return { ...announcement, notifiedChats: recipients.length }
   })
 
   app.get('/announcements/:id/image', { preHandler: app.authenticate }, async (request, reply) => {

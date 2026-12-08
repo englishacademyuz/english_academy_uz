@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { MiniApiError, chooseStudent, miniApi, whenAccountUnavailable } from './api'
-import { initData, webApp } from './telegram'
+import { initData, startParam, startScreen, webApp } from './telegram'
 import { BookIcon, GameIcon, HomeIcon, TrophyIcon, UserIcon } from './components/art'
 import { Loading } from './components/kit'
 import { HomePage } from './pages/HomePage'
@@ -55,6 +55,19 @@ function useTelegramTheme() {
     app?.ready()
     app?.expand()
   }, [])
+}
+
+/** Opened from a link in a group's Telegram chat: go once to the screen it names (a test, a game, a piece of news). */
+let startHandled = false
+function StartScreen() {
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (startHandled) return
+    startHandled = true
+    const to = startScreen(startParam())
+    if (to) navigate(to, { replace: true })
+  }, [navigate])
+  return null
 }
 
 function useTelegramBackButton() {
@@ -195,6 +208,7 @@ export function StudentApp() {
 
   return (
     <div className="mx-auto min-h-screen max-w-lg bg-tg-cream pb-28 font-tg-body text-tg-ink">
+      <StartScreen />
       <Routes>
         <Route index element={<HomePage />} />
         <Route path="lessons" element={<LessonsPage />} />

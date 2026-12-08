@@ -10,7 +10,7 @@ import { courseRoutes } from './routes/courses'
 import { levelRoutes } from './routes/levels'
 import { teacherRoutes } from './routes/teachers'
 import { studentRoutes } from './routes/students'
-import { groupRoutes } from './routes/groups'
+import { groupRoutes, type GroupChatBot } from './routes/groups'
 import { lessonSessionRoutes } from './routes/lessonSessions'
 import { assessmentRoutes } from './routes/assessments'
 import { progressRoutes } from './routes/progress'
@@ -45,6 +45,8 @@ export type BuildAppOptions = {
   homeworkReviewNotifier?: HomeworkReviewNotifier
   /** Sends announcements to the groups' Telegram chats and takes them back; omitted (no bot) means they only show in the Mini App. */
   announcementNotifier?: AnnouncementNotifier
+  /** Links groups' own Telegram chats; omitted (no bot) means they can't be linked. */
+  groupChatBot?: GroupChatBot
   /** Keeps homework photos and pictures on Telegram; omitted (no bot) means they can't be uploaded or viewed. */
   homeworkFileStore?: HomeworkFileStore
   /** Verifies Telegram Mini App init data; defaults to the configured bot token. */
@@ -71,7 +73,7 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(levelRoutes)
   await app.register(teacherRoutes, { prefix: '/teachers' })
   await app.register(studentRoutes, { prefix: '/students' })
-  await app.register(groupRoutes)
+  await app.register(groupRoutes, { chatBot: options.groupChatBot })
   await app.register(lessonSessionRoutes)
   await app.register(assessmentRoutes)
   await app.register(progressRoutes)

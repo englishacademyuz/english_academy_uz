@@ -13,6 +13,7 @@ import { levelStyles } from '../../lib/levelColor'
 import { notifyError, notifySuccess } from '../../lib/toast'
 import type { Group } from '../../lib/types'
 import { Button, Field, Input, Modal, MoneyInput, Select } from '../ui'
+import { TelegramChatField } from './TelegramChatField'
 
 export const WEEKDAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
@@ -192,6 +193,8 @@ export function GroupFormModal({
             </span>
           </span>
         </label>
+
+        <TelegramChatField group={group} />
 
         {editing && (
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">

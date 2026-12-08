@@ -2,7 +2,7 @@ import { prisma, type AnnouncementKind, type Prisma } from '@tashkurgan/db'
 import { NotFoundError, ValidationError } from '@tashkurgan/shared'
 import type { Actor } from '../identity/actor'
 import { assertCan } from '../identity/authorize'
-import { groupRecipients } from '../identity/family'
+import { groupRecipients, type Recipient } from '../identity/family'
 import type { StoredPhoto } from '../homework/submission'
 
 /**
@@ -121,10 +121,12 @@ export async function createAnnouncement(actor: Actor, input: AnnouncementInput,
   return { ...view(row), imageFileId: row.imageFileId }
 }
 
-/** Every Telegram chat of the groups' current students (siblings' shared phones included), once each. */
-export async function announcementChatIds(groupIds: string[]): Promise<string[]> {
+/** Every Telegram chat of the groups' current students (siblings' shared phones included) and the groups' own chats, once each. */
+export async function announcementRecipients(groupIds: string[]): Promise<Recipient[]> {
   const recipients = await Promise.all(groupIds.map((id) => groupRecipients(id)))
-  return [...new Set(recipients.flat().map((r) => r.chatId))]
+  const byChat = new Map<string, Recipient>()
+  for (const r of recipients.flat()) if (!byChat.has(r.chatId)) byChat.set(r.chatId, r)
+  return [...byChat.values()]
 }
 
 /** Keeps the Telegram messages an announcement went out as. False if it was deleted meanwhile -- take them back. */
