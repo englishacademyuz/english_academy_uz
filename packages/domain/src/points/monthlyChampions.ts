@@ -1,5 +1,6 @@
 import { prisma } from '@tashkurgan/db'
 import { addMonths, tashkentMonth, tashkentMonthRange, type BillingMonth } from '@tashkurgan/shared'
+import { groupPointsWhere } from './points'
 
 /**
  * Everyone tied on the month's top score -- nobody when no one earned any points, so a quiet
@@ -10,12 +11,12 @@ export function pickChampions<T extends { points: number }>(totals: T[]): T[] {
   return top > 0 ? totals.filter((t) => t.points === top) : []
 }
 
-/** Per-student sums of the points tagged to a Group within one Tashkent calendar month. */
+/** Per-student sums of a Group's points within one Tashkent calendar month (see groupPointsWhere). */
 export async function groupMonthTotals(groupId: string, month: BillingMonth) {
   const { start, end } = tashkentMonthRange(month)
   const rows = await prisma.pointTransaction.groupBy({
     by: ['studentId'],
-    where: { groupId, createdAt: { gte: start, lt: end } },
+    where: await groupPointsWhere(groupId, { start, end: new Date(end.getTime() - 1) }),
     _sum: { points: true },
   })
   return rows.map((r) => ({ studentId: r.studentId, points: r._sum.points ?? 0 }))
@@ -27,7 +28,7 @@ const isBefore = (a: BillingMonth, b: BillingMonth) => a.year * 12 + a.month < b
  * Records a Group's champion(s) for a month that has already ended. Done once: if the month
  * already has a champion it's left as it is, so a later re-grade can't take a title away.
  * Everyone who earned points in the Group that month counts -- also a student who has since
- * moved on. Safe to call concurrently (the unique key drops a second writer's rows).
+ * left -- except one moved to another group that month, whose points went with them. Safe to call concurrently (the unique key drops a second writer's rows).
  */
 export async function settleMonthlyChampions(groupId: string, month: BillingMonth, now: Date = new Date()) {
   if (!isBefore(month, tashkentMonth(now))) return
@@ -49,8 +50,13 @@ export async function settleMonthlyChampions(groupId: string, month: BillingMont
 export async function settleLastMonthChampions(now: Date = new Date()) {
   const last = addMonths(tashkentMonth(now), -1)
   const { start, end } = tashkentMonthRange(last)
-  const groups = await prisma.pointTransaction.groupBy({ by: ['groupId'], where: { createdAt: { gte: start, lt: end } } })
-  for (const { groupId } of groups) await settleMonthlyChampions(groupId, last, now)
+  const [earned, joined] = await Promise.all([
+    prisma.pointTransaction.groupBy({ by: ['groupId'], where: { createdAt: { gte: start, lt: end } } }),
+    // A group whose only points that month came with a moved student.
+    prisma.enrollment.groupBy({ by: ['groupId'], where: { startDate: { gte: start, lt: end } } }),
+  ])
+  const groupIds = new Set([...earned, ...joined].map((g) => g.groupId))
+  for (const groupId of groupIds) await settleMonthlyChampions(groupId, last, now)
 }
 
 export type ChampionAnnouncement = {

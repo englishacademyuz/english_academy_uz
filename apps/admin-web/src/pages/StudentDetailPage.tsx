@@ -5,11 +5,12 @@ import { KeyRound, MessageCircle, Pencil, Trash2 } from 'lucide-react'
 import { students as studentsApi } from '../lib/api'
 import { ageFrom } from '../lib/format'
 import { notifyError, notifySuccess } from '../lib/toast'
-import type { StudentStatus } from '../lib/types'
+import type { Enrollment, StudentStatus } from '../lib/types'
 import { useAuth } from '../lib/auth'
 import { useChat } from '../lib/chat'
 import { Button, Card, ErrorBanner, PageHeader, Spinner } from '../components/ui'
 import { GroupsCard } from '../components/student/GroupsCard'
+import { MoveGroupModal } from '../components/student/MoveGroupModal'
 import { DiaryCard } from '../components/student/DiaryCard'
 import { PointsCard } from '../components/student/PointsCard'
 import { PaymentsCard } from '../components/student/PaymentsCard'
@@ -47,6 +48,7 @@ export function StudentDetailPage() {
   const [code, setCode] = useState<string | null>(null)
   const [showEdit, setShowEdit] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
+  const [moving, setMoving] = useState<Enrollment | null>(null)
 
   const overviewQuery = useQuery({
     queryKey: ['student-overview', id],
@@ -115,7 +117,8 @@ export function StudentDetailPage() {
         }
       />
 
-      <GroupsCard enrollments={overview.enrollments} className="mb-6" />
+      <GroupsCard enrollments={overview.enrollments} onMove={isAdmin ? setMoving : undefined} className="mb-6" />
+      {moving && <MoveGroupModal student={student} enrollment={moving} onClose={() => setMoving(null)} />}
 
       {/* Reyting beside the progress chart; its list scrolls to the chart's height. */}
       <div className="mb-6 grid gap-6 lg:grid-cols-[minmax(20rem,1fr)_minmax(0,2.7fr)]">

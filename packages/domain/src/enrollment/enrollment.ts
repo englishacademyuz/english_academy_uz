@@ -58,6 +58,8 @@ export async function changeGroup(enrollmentId: string, toGroupId: string, chang
     const current = await tx.enrollment.findUnique({ where: { id: enrollmentId } })
     if (!current) throw new NotFoundError('Enrollment not found')
     if (current.status !== 'ACTIVE') throw new ConflictError('Enrollment is not active')
+    if (current.groupId === toGroupId) throw new ConflictError('The student is already in this group')
+    if (changeDate < current.startDate) throw new ConflictError('The move date is before the student joined the current group')
 
     await endEnrollment(enrollmentId, changeDate, 'GROUP_CHANGE', tx)
     return createEnrollment(tx, current.studentId, toGroupId, changeDate)

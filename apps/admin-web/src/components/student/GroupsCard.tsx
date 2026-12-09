@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
+import { ArrowRightLeft } from 'lucide-react'
 import { enrollmentEndReasonLabel, formatDate } from '../../lib/format'
 import { levelStyles } from '../../lib/levelColor'
 import type { Enrollment } from '../../lib/types'
-import { Card, EmptyState } from '../ui'
+import { Button, Card, EmptyState } from '../ui'
 
 /** A short code for the subject's badge: "Ingliz tili" → EN, else its first two letters. */
 const SUBJECT_CODES: Array<[RegExp, string]> = [
@@ -37,8 +38,16 @@ function durationLabel(from: string, to: string | null): string {
   return [years && `${years} yil`, months && `${months} oy`, (days || (!years && !months)) && `${days} kun`].filter(Boolean).join(' ')
 }
 
-/** Every group the student has been in, the current ones first -- one wide row each. */
-export function GroupsCard({ enrollments, className = '' }: { enrollments: Enrollment[]; className?: string }) {
+/** Every group the student has been in, the current ones first -- one wide row each. `onMove` offers moving a current one. */
+export function GroupsCard({
+  enrollments,
+  onMove,
+  className = '',
+}: {
+  enrollments: Enrollment[]
+  onMove?: (enrollment: Enrollment) => void
+  className?: string
+}) {
   const active = enrollments.filter((e) => e.status === 'ACTIVE').length
   const sorted = [...enrollments].sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE'))
 
@@ -66,7 +75,7 @@ export function GroupsCard({ enrollments, className = '' }: { enrollments: Enrol
             return (
               <li
                 key={enrollment.id}
-                className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3 ring-1 ring-inset md:grid-cols-[auto_minmax(0,1fr)_10rem_minmax(14rem,auto)_auto] ${
+                className={`grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3 ring-1 ring-inset md:grid-cols-[auto_minmax(0,1fr)_10rem_minmax(14rem,auto)_auto_auto] ${
                   isActive
                     ? 'bg-slate-50 ring-slate-200 dark:bg-slate-800/40 dark:ring-slate-700/60'
                     : 'ring-slate-100 opacity-75 dark:ring-slate-800'
@@ -107,6 +116,15 @@ export function GroupsCard({ enrollments, className = '' }: { enrollments: Enrol
                 >
                   {isActive ? 'Faol' : ((enrollment.endReason && enrollmentEndReasonLabel[enrollment.endReason]) ?? 'Tugagan')}
                 </span>
+                {onMove && (
+                  <span className="col-span-3 col-start-1 row-start-3 justify-self-start md:col-span-1 md:col-start-auto md:row-start-auto md:justify-self-end">
+                    {isActive && (
+                      <Button type="button" variant="secondary" size="sm" title="Boshqa guruhga oʻtkazish" onClick={() => onMove(enrollment)}>
+                        <ArrowRightLeft className="h-3.5 w-3.5" /> Oʻtkazish
+                      </Button>
+                    )}
+                  </span>
+                )}
               </li>
             )
           })}

@@ -104,7 +104,8 @@ export const groupRoutes: FastifyPluginAsync<{ chatBot?: GroupChatBot }> = async
     const actor = request.actor!
     return prisma.group.findMany({
       where: { archivedAt: null, ...(actor.role === 'TEACHER' ? { teacherId: actor.teacherId } : {}) },
-      include: { level: true, teacher: true, enrollments: { where: { status: 'ACTIVE' } } },
+      // The level's course says the subject -- a student is moved within one subject first.
+      include: { level: { include: { course: true } }, teacher: true, enrollments: { where: { status: 'ACTIVE' } } },
       orderBy: { createdAt: 'asc' },
     })
   })

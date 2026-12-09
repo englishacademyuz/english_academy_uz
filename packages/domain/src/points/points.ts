@@ -96,7 +96,7 @@ export async function getGroupLeaderboard(groupId: string, range?: { start: Date
   })
 
   const transactions = await prisma.pointTransaction.findMany({
-    where: { groupId, ...(range ? { createdAt: { gte: range.start, lte: range.end } } : {}) },
+    where: await groupPointsWhere(groupId, range ?? { start: new Date(0), end: new Date(8.64e15) }),
     select: { studentId: true, points: true },
   })
   const totalByStudent = new Map<string, number>()
@@ -105,4 +105,38 @@ export async function getGroupLeaderboard(groupId: string, range?: { start: Date
   return enrollments
     .map((e) => ({ student: e.student, points: totalByStudent.get(e.studentId) ?? 0 }))
     .sort((a, b) => b.points - a.points)
+}
+
+/**
+ * Which points count for a Group over [start, end] -- its leaderboard and its monthly champion.
+ * Points are tagged with the Group they were earned in, but a student moved to another group
+ * (a GROUP_CHANGE) takes that period's points along: they count in the new group, and no longer
+ * in the old one. Their ledger rows stay as they are.
+ */
+export async function groupPointsWhere(groupId: string, range: { start: Date; end: Date }): Promise<Prisma.PointTransactionWhereInput> {
+  const during = { gte: range.start, lte: range.end }
+  const [movedIn, movedOut] = await Promise.all([
+    prisma.enrollment.findMany({ where: { groupId, startDate: during }, select: { studentId: true, subjectId: true, startDate: true } }),
+    prisma.enrollment.findMany({ where: { groupId, endReason: 'GROUP_CHANGE', endDate: during }, select: { studentId: true } }),
+  ])
+  // A move closes the old enrollment and opens the new one on the same day, in the same subject.
+  const cameFrom = movedIn.length
+    ? await prisma.enrollment.findMany({
+        where: {
+          endReason: 'GROUP_CHANGE',
+          groupId: { not: groupId },
+          OR: movedIn.map((e) => ({ studentId: e.studentId, subjectId: e.subjectId, endDate: e.startDate })),
+        },
+        select: { studentId: true, groupId: true },
+      })
+    : []
+
+  const left = [...new Set(movedOut.map((e) => e.studentId))]
+  return {
+    createdAt: during,
+    OR: [
+      { groupId, ...(left.length ? { studentId: { notIn: left } } : {}) },
+      ...cameFrom.map((e) => ({ studentId: e.studentId, groupId: e.groupId })),
+    ],
+  }
 }
