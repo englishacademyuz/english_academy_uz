@@ -81,7 +81,7 @@ export function PointsCard({
       ) : (
         // On wide screens the list fills what's left beside the chart and scrolls inside it.
         <div className="relative min-h-72 grow">
-          <ul className="inset-0 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1 lg:absolute lg:max-h-none dark:divide-slate-800">
+          <ul className="scrollbar-slim inset-0 max-h-80 divide-y divide-slate-100 overflow-y-auto pr-3 lg:absolute lg:max-h-none dark:divide-slate-800">
             {recent.slice(0, 50).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                 <div className="min-w-0">
