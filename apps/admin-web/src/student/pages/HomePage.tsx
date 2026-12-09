@@ -7,6 +7,7 @@ import { toDateInputValue } from '../../lib/format'
 import { miniApi } from '../api'
 import { richTextToPlain } from '../../lib/richText'
 import { ChampionSpotlight } from '../components/champion'
+import { GrowthChart } from '../components/growth'
 import { BellIcon, ClockIcon, CupTile, GradeFace, HomeworkTile, TrophyIcon, isPodium } from '../components/art'
 import { homeworkPreviewText } from '../components/HomeworkImages'
 import { NewChatMessageCard, PaymentCard, inboxCount } from '../components/notices'
@@ -19,7 +20,7 @@ import type { GroupSummary, MiniGroupRanking, MiniHome, MiniScheduleChange } fro
 
 /**
  * Bosh sahifa answers one question -- "what do I need to do today?": at most one pressing notice,
- * the next lesson, today's tasks, and how this month is going. News, payment and the rest wait
+ * the next lesson, today's tasks, how this month is going, and the growth chart. News, payment and the rest wait
  * behind the bell; points and the group table have their own Reyting tab.
  */
 export function HomePage() {
@@ -80,6 +81,8 @@ export function HomePage() {
       />
 
       <MonthSummary progress={monthProgress} />
+
+      <GrowthChart />
 
       {/* Only the once-a-month celebration plays here; the champion card itself lives on Reyting. */}
       <ChampionSpotlight champions={champions} studentKey={`${student.firstName}-${student.lastName}`} showCard={false} />

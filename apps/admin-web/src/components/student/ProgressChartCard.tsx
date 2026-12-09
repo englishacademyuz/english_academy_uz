@@ -4,6 +4,7 @@ import {
   currentPeriod,
   progressPeriod,
   shiftPeriod,
+  sourceOfOverview,
   switchMode,
   type ProgressBucket,
   type ProgressMode,
@@ -92,7 +93,8 @@ function StatBox({
 export function ProgressChartCard({ overview, className = '' }: { overview: StudentOverview; className?: string }) {
   const [mode, setMode] = useState<ProgressMode>('month')
   const [start, setStart] = useState(() => currentPeriod('month'))
-  const period = useMemo(() => progressPeriod(overview, mode, start), [overview, mode, start])
+  const source = useMemo(() => sourceOfOverview(overview), [overview])
+  const period = useMemo(() => progressPeriod(source, mode, start), [source, mode, start])
   const [ref, width] = useWidth()
   const [hover, setHover] = useState<number | null>(null)
 

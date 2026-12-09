@@ -1,3 +1,4 @@
+import type { ProgressSource } from '../lib/progress'
 import { initData } from './telegram'
 import type {
   AttemptState,
@@ -173,6 +174,8 @@ export const miniApi = {
   },
   attendance: (year: number, month: number) => request<MiniAttendance>(`/student/attendance?year=${year}&month=${month}`),
   attendanceYear: () => request<{ months: MiniYearMonth[] }>('/student/attendance/year'),
+  /** Every lesson day, attendance mark and mark so far -- for the Kundalik's growth chart. */
+  progressHistory: () => request<ProgressSource>('/student/progress-history'),
   profile: () => request<MiniProfile>('/student/profile'),
   quizzes: () => request<MiniQuiz[]>('/student/quizzes'),
   startQuiz: (id: string) => request<AttemptState>(`/student/quizzes/${id}/start`, { method: 'POST' }),

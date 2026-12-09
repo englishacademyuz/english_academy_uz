@@ -680,6 +680,38 @@ export const miniAppRoutes: FastifyPluginAsync<{ fileStore?: HomeworkFileStore }
     return { months: months.reverse() }
   })
 
+  // The Kundalik's growth chart: every lesson day, attendance mark and mark so far, as bare dates
+  // and numbers -- the screen sums them into weeks, months or a year itself.
+  app.get('/student/progress-history', async (request) => {
+    const student = me(request)
+    const now = new Date()
+    const enrollments = await prisma.enrollment.findMany({ where: { studentId: student.id } })
+    const [lessonDays, records, marks] = await Promise.all([
+      enrollments.length
+        ? prisma.lessonSession.findMany({
+            where: {
+              date: { lte: now },
+              OR: enrollments.map((e) => ({
+                groupId: e.groupId,
+                date: { gte: e.startDate, ...(e.endDate ? { lte: e.endDate } : {}) },
+              })),
+            },
+            select: { date: true },
+          })
+        : [],
+      prisma.attendance.findMany({
+        where: { studentId: student.id, lessonSession: { date: { lte: now } } },
+        select: { status: true, lessonSession: { select: { date: true } } },
+      }),
+      marksBetween(student.id, new Date(0), now),
+    ])
+    return {
+      lessonDays: lessonDays.map((l) => l.date),
+      attendance: records.map((r) => ({ date: r.lessonSession.date, status: r.status })),
+      marks: marks.filter((m) => m.maxScore > 0).map((m) => ({ date: m.date, score: m.score, maxScore: m.maxScore })),
+    }
+  })
+
   app.get('/student/profile', async (request) => {
     const student = me(request)
     const [enrollment, points, linkedAccounts] = await Promise.all([

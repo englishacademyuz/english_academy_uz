@@ -1,12 +1,13 @@
 import { UZ_MONTHS } from './format'
-import type { StudentOverview } from './types'
+import type { AttendanceStatus, StudentOverview } from './types'
 
 /**
  * A student's progress over one period, for the Oʻzlashtirish chart:
  *
  * - **Haftalik** -- one week (Monday to Sunday), a column per lesson day.
  * - **Oylik** -- one month, a column per week (Monday to Sunday, cut at the month's edges).
- * - **Yillik** -- one year, a column per month.
+ * - **Yillik** -- twelve months, a column per month: a calendar year from January, or (started on
+ *   1 September, as the Mini App does) an academic year.
  *
  * Attendance follows the rule used everywhere else: excused lessons don't count, and a late
  * arrival counts as attended. Marks average every assessment mark and finished test, each as a
@@ -73,7 +74,12 @@ export function shiftPeriod(mode: ProgressMode, start: number, by: 1 | -1): numb
   const p = parts(start)
   if (mode === 'week') return start + by * 7 * DAY
   if (mode === 'month') return Date.UTC(p.y, p.m + by, 1)
-  return Date.UTC(p.y + by, 0, 1)
+  return Date.UTC(p.y + by, p.m, 1)
+}
+
+/** The academic year (1 September on) that holds today -- the Mini App's "Butun yil". */
+export function currentAcademicYear(now: Date = new Date()): number {
+  return Date.UTC(now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1, 8, 1)
 }
 
 /** Today's period, as the chart opens. */
@@ -91,23 +97,36 @@ export function switchMode(from: ProgressMode, to: ProgressMode, start: number, 
   return periodStart(to, to === 'week' ? start + 6 * DAY : start)
 }
 
+/** What the chart is drawn from: lesson days, attendance marks and marks, by date. */
+export type ProgressSource = {
+  lessonDays: string[]
+  attendance: Array<{ date: string; status: AttendanceStatus }>
+  marks: Array<{ date: string; score: number; maxScore: number }>
+}
+
+/** The admin's student overview, as a chart source. */
+export function sourceOfOverview(overview: StudentOverview): ProgressSource {
+  return {
+    lessonDays: overview.lessonDays.map((l) => l.date),
+    attendance: overview.attendance.records.map((r) => ({ date: r.lessonSession.date, status: r.status })),
+    marks: [
+      ...overview.assessmentResults.map((r) => ({ date: r.assessment.date, score: r.score, maxScore: r.assessment.maxScore })),
+      ...overview.quizResults.map((q) => ({ date: q.date, score: q.correctCount, maxScore: q.totalQuestions })),
+    ],
+  }
+}
+
 type Sample = { day: number; attended: boolean | null; excused: boolean }
 type Score = { day: number; share: number }
 
-function samplesOf(overview: StudentOverview): { lessons: Sample[]; scores: Score[]; lessonDays: number[] } {
-  const lessons = overview.attendance.records.map((r) => ({
-    day: dayOf(r.lessonSession.date),
+function samplesOf(source: ProgressSource): { lessons: Sample[]; scores: Score[]; lessonDays: number[] } {
+  const lessons = source.attendance.map((r) => ({
+    day: dayOf(r.date),
     attended: r.status === 'EXCUSED' ? null : r.status === 'PRESENT' || r.status === 'LATE',
     excused: r.status === 'EXCUSED',
   }))
-  const scores: Score[] = []
-  for (const r of overview.assessmentResults) {
-    if (r.assessment.maxScore > 0) scores.push({ day: dayOf(r.assessment.date), share: r.score / r.assessment.maxScore })
-  }
-  for (const q of overview.quizResults) {
-    if (q.totalQuestions > 0) scores.push({ day: dayOf(q.date), share: q.correctCount / q.totalQuestions })
-  }
-  return { lessons, scores, lessonDays: overview.lessonDays.map((l) => dayOf(l.date)) }
+  const scores = source.marks.filter((m) => m.maxScore > 0).map((m) => ({ day: dayOf(m.date), share: m.score / m.maxScore }))
+  return { lessons, scores, lessonDays: source.lessonDays.map(dayOf) }
 }
 
 /** Attendance and marks over [from, to). */
@@ -145,13 +164,16 @@ function bucketsOf(
   data: ReturnType<typeof samplesOf>,
 ): Array<{ from: number; to: number; label: string; title: string }> {
   if (mode === 'year') {
-    const y = parts(start).y
-    return Array.from({ length: 12 }, (_, m) => ({
-      from: Date.UTC(y, m, 1),
-      to: Date.UTC(y, m + 1, 1),
-      label: capital(SHORT_MONTHS[m]),
-      title: `${capital(UZ_MONTHS[m])} ${y}`,
-    }))
+    const { y, m: first } = parts(start)
+    return Array.from({ length: 12 }, (_, k) => {
+      const { y: year, m } = parts(Date.UTC(y, first + k, 1))
+      return {
+        from: Date.UTC(y, first + k, 1),
+        to: Date.UTC(y, first + k + 1, 1),
+        label: capital(SHORT_MONTHS[m]),
+        title: `${capital(UZ_MONTHS[m])} ${year}`,
+      }
+    })
   }
 
   if (mode === 'month') {
@@ -182,7 +204,7 @@ function bucketsOf(
 
 function titleOf(mode: ProgressMode, start: number, end: number): string {
   const p = parts(start)
-  if (mode === 'year') return String(p.y)
+  if (mode === 'year') return p.m === 0 ? String(p.y) : `${p.y}–${p.y + 1} oʻquv yili`
   if (mode === 'month') return `${capital(UZ_MONTHS[p.m])} ${p.y}`
   const last = parts(end - DAY)
   return p.m === last.m
@@ -198,12 +220,12 @@ function compareLabelOf(mode: ProgressMode, start: number): string {
 }
 
 export function progressPeriod(
-  overview: StudentOverview,
+  source: ProgressSource,
   mode: ProgressMode,
   start: number,
   now: Date = new Date(),
 ): ProgressPeriod {
-  const data = samplesOf(overview)
+  const data = samplesOf(source)
   const end = shiftPeriod(mode, start, 1)
   const before = shiftPeriod(mode, start, -1)
   const whole = measure(data.lessons, data.scores, start, end)
