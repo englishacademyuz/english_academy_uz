@@ -10,7 +10,9 @@ import { ErrorState, Loading } from './kit'
 type Line = 'marks' | 'attendance'
 
 const HEIGHT = 210
-const PAD = { top: 26, right: 14, bottom: 40, left: 34 }
+const PAD = { top: 30, right: 14, bottom: 40, left: 34 }
+/** Room above 100%, so a top mark's circle sits inside its band. */
+const HEADROOM = 16
 
 /** The grade bands painted behind the marks line, bottom to top. */
 const BANDS: Array<{ grade: Grade; from: number; to: number }> = [
@@ -43,7 +45,7 @@ function useWidth() {
 
 /**
  * "Mening oʻsishim": two line charts the student switches between -- their marks (on coloured
- * grade bands, each point a grade) and how often they came to lessons -- over a week, a month or
+ * grade bands, each point its grade and average) and how often they came to lessons -- over a week, a month or
  * the academic year. The arrows step back through earlier periods; each filter keeps its own.
  */
 export function GrowthChart() {
@@ -78,45 +80,27 @@ export function GrowthChart() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-1 rounded-[16px] bg-tg-sand p-1" role="tablist">
-        {(
-          [
-            ['marks', '⭐ Baholarim', 'bg-tg-blue'],
-            ['attendance', '✅ Darsga kelish', 'bg-tg-leaf'],
-          ] as const
-        ).map(([key, label, on]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={line === key}
-            onClick={() => setLine(key)}
-            className={`min-h-11 rounded-[13px] text-[15px] font-extrabold transition-colors ${
-              line === key ? `${on} text-white shadow-[0_2px_0_rgba(31,42,68,0.18)]` : 'text-tg-muted'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
       {history.isLoading ? (
         <Loading />
       ) : history.error || !period ? (
         <ErrorState error={history.error} onRetry={() => history.refetch()} />
       ) : (
         <>
+          <div className="grid grid-cols-2 gap-2" role="tablist">
+            <MarksTile mode={mode} period={period} selected={line === 'marks'} onPick={() => setLine('marks')} />
+            <AttendanceTile mode={mode} period={period} selected={line === 'attendance'} onPick={() => setLine('attendance')} />
+          </div>
+
           <div className="flex items-center justify-between">
             <StepButton label="Oldingi" onClick={() => onStart(shiftPeriod(mode, start, -1))}>
-              <ChevronLeft className="h-5 w-5" strokeWidth={2.6} />
+              <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.6} />
             </StepButton>
-            <span className="font-tg-display text-lg font-semibold">{period.title}</span>
+            <span className="font-tg-display text-[17px] font-semibold">{period.title}</span>
             <StepButton label="Keyingi" disabled={period.isLatest} onClick={() => onStart(shiftPeriod(mode, start, 1))}>
-              <ChevronRight className="h-5 w-5" strokeWidth={2.6} />
+              <ChevronRight className="h-[18px] w-[18px]" strokeWidth={2.6} />
             </StepButton>
           </div>
 
-          <Summary line={line} mode={mode} value={line === 'marks' ? period.marks : period.attendance} previous={period.previous[line]} buckets={period.buckets} />
           <Chart line={line} mode={mode} buckets={period.buckets} />
         </>
       )}
@@ -131,66 +115,103 @@ function StepButton({ label, onClick, disabled, children }: { label: string; onC
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="flex h-10 w-10 items-center justify-center rounded-[13px] bg-tg-sand text-tg-ink disabled:opacity-30"
+      className="flex h-9 w-9 items-center justify-center rounded-[12px] bg-tg-sand text-tg-ink disabled:opacity-30"
     >
       {children}
     </button>
   )
 }
 
-/** The period in one line: the grade (or share of lessons) and how it compares with the period before. */
-function Summary({
-  line,
-  mode,
-  value,
-  previous,
-  buckets,
+/** "↑ oldingi oydan": how the period compares with the one before, or null when there's nothing to compare. */
+function trendOf(mode: ProgressMode, value: number | null, previous: number | null): string | null {
+  if (value === null || previous === null) return null
+  const change = Math.round(value - previous)
+  return `${change >= 2 ? '↑' : change <= -2 ? '↓' : '='} ${BEFORE[mode]}`
+}
+
+/** One of the two cards above the chart: its figure for the period, and -- tapped -- the line the chart draws. */
+function Tile({
+  selected,
+  onPick,
+  label,
+  tone,
+  children,
+  hint,
 }: {
-  line: Line
-  mode: ProgressMode
-  value: number | null
-  previous: number | null
-  buckets: ProgressBucket[]
+  selected: boolean
+  onPick: () => void
+  label: string
+  /** [text, surface] colours. */
+  tone: [string, string]
+  children: React.ReactNode
+  hint: string
 }) {
-  const change = value !== null && previous !== null ? Math.round(value - previous) : null
-  const trend =
-    change === null ? null : change >= 2 ? `${BEFORE[mode]} yaxshiroq 🎉` : change <= -2 ? `${BEFORE[mode]} pastroq — harakat qilamiz 💪` : `${BEFORE[mode]} oʻzgarmadi 👍`
-
-  if (line === 'marks') {
-    const grade = gradeOf(value)
-    const count = buckets.reduce((sum, b) => sum + b.marksCount, 0)
-    return (
-      <div className="flex items-center gap-3 rounded-[18px] p-3" style={{ backgroundColor: grade ? GRADE[grade].light : '#F3ECDF' }}>
-        <GradeFace grade={grade} size={48} />
-        <div className="flex min-w-0 flex-col">
-          <span className="font-tg-display text-[22px] font-semibold leading-tight" style={{ color: grade ? GRADE[grade].dark : '#5C6680' }}>
-            {grade ? `Oʻrtacha ${grade} · ${GRADE[grade].word}` : 'Hali baho yoʻq'}
-          </span>
-          <span className="text-[13px] font-bold text-tg-body">{grade ? (trend ?? `${count} ta baho va test`) : 'Baho olsang, shu yerda koʻrinadi'}</span>
-        </div>
-      </div>
-    )
-  }
-
-  const counted = buckets.reduce((sum, b) => sum + b.lessonsCounted, 0)
-  const attended = buckets.reduce((sum, b) => sum + b.lessonsAttended, 0)
-  const good = value !== null && value >= 90
+  const [dark, light] = tone
   return (
-    <div className={`flex items-center gap-3 rounded-[18px] p-3 ${value === null ? 'bg-tg-sand' : good ? 'bg-tg-leaf-soft' : 'bg-tg-peach'}`}>
-      <span
-        className={`flex h-12 min-w-12 items-center justify-center rounded-full px-1 font-tg-display text-lg font-bold text-white ${
-          value === null ? 'bg-tg-faint' : good ? 'bg-tg-leaf' : 'bg-tg-orange'
-        }`}
-      >
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onPick}
+      className="flex min-w-0 flex-col gap-1 rounded-[18px] border-[2.5px] p-2.5 text-left transition-colors active:scale-[0.98]"
+      style={selected ? { backgroundColor: light, borderColor: dark, color: dark } : { backgroundColor: '#F3ECDF', borderColor: 'transparent', color: '#5C6680' }}
+    >
+      <span className="text-[12px] font-extrabold">{label}</span>
+      <span className="flex min-h-9 items-center gap-1.5">{children}</span>
+      <span className="truncate text-[12px] font-bold opacity-90">{hint}</span>
+    </button>
+  )
+}
+
+type Period = NonNullable<ReturnType<typeof progressPeriod>>
+
+function MarksTile({ mode, period, selected, onPick }: { mode: ProgressMode; period: Period; selected: boolean; onPick: () => void }) {
+  const grade = gradeOf(period.marks)
+  const count = period.buckets.reduce((sum, b) => sum + b.marksCount, 0)
+  const look = grade ? GRADE[grade] : null
+  return (
+    <Tile
+      selected={selected}
+      onPick={onPick}
+      label="⭐ Baholarim"
+      tone={look ? [look.dark, look.light] : ['#5C6680', '#F3ECDF']}
+      hint={grade ? (trendOf(mode, period.marks, period.previous.marks) ?? `${count} ta baho`) : 'Hali baho yoʻq'}
+    >
+      <GradeFace grade={grade} size={30} />
+      {look && (
+        <>
+          <span className="font-tg-display text-[26px] font-bold leading-none" style={{ color: look.dark }}>
+            {grade}
+          </span>
+          <span className="truncate text-[13px] font-extrabold" style={{ color: look.dark }}>
+            {look.word}
+          </span>
+        </>
+      )}
+    </Tile>
+  )
+}
+
+function AttendanceTile({ mode, period, selected, onPick }: { mode: ProgressMode; period: Period; selected: boolean; onPick: () => void }) {
+  const value = period.attendance
+  const counted = period.buckets.reduce((sum, b) => sum + b.lessonsCounted, 0)
+  const attended = period.buckets.reduce((sum, b) => sum + b.lessonsAttended, 0)
+  const good = value !== null && value >= 90
+  const color = value === null ? '#5C6680' : good ? '#1B6B2C' : '#C2410C'
+  const trend = trendOf(mode, value, period.previous.attendance)
+  return (
+    <Tile
+      selected={selected}
+      onPick={onPick}
+      label="✅ Darsga kelish"
+      tone={[color, value === null ? '#F3ECDF' : good ? '#E3F7E6' : '#FFE8CC']}
+      hint={counted ? (trend ?? (good ? 'Barakalla!' : 'Har bir dars muhim')) : 'Hali davomat yoʻq'}
+    >
+      <span className="font-tg-display text-[26px] font-bold leading-none" style={{ color }}>
         {value === null ? '–' : `${Math.round(value)}%`}
       </span>
-      <div className="flex min-w-0 flex-col">
-        <span className={`font-tg-display text-[22px] font-semibold leading-tight ${value === null ? 'text-tg-muted' : good ? 'text-tg-leaf-dark' : 'text-tg-rust'}`}>
-          {counted ? `${counted} darsdan ${attended} tasiga keldim` : 'Davomat hali yoʻq'}
-        </span>
-        <span className="text-[13px] font-bold text-tg-body">{counted ? (trend ?? (good ? 'Barakalla!' : 'Har bir dars muhim')) : 'Darsga kelsang, shu yerda koʻrinadi'}</span>
-      </div>
-    </div>
+      {counted > 0 && <span className="text-[13px] font-extrabold">{attended}/{counted} dars</span>}
+    </Tile>
   )
 }
 
@@ -227,7 +248,13 @@ function Chart({ line, mode, buckets }: { line: Line; mode: ProgressMode; bucket
           {line === 'marks'
             ? BANDS.map((band) => (
                 <g key={band.grade}>
-                  <rect x={PAD.left} y={y(band.to)} width={plotW} height={y(band.from) - y(band.to)} fill={GRADE[band.grade].light} />
+                  <rect
+                    x={PAD.left}
+                    y={y(band.to) - (band.to === 100 ? HEADROOM : 0)}
+                    width={plotW}
+                    height={y(band.from) - y(band.to) + (band.to === 100 ? HEADROOM : 0)}
+                    fill={GRADE[band.grade].light}
+                  />
                   <text
                     x={PAD.left - 10}
                     y={(y(band.from) + y(band.to)) / 2}
@@ -256,13 +283,29 @@ function Chart({ line, mode, buckets }: { line: Line; mode: ProgressMode; bucket
 
           {points.map((p) => {
             if (line === 'marks') {
+              // The grade and the average behind it ("5/88%"): two 5s can sit at different heights.
               const grade = gradeOf(p.v)!
-              const r = dense ? 9 : 13
+              const pct = `${Math.round(p.v)}%`
+              if (dense) {
+                return (
+                  <g key={p.i}>
+                    <circle cx={p.x} cy={p.y} r={9} fill={GRADE[grade].dark} stroke="#fff" strokeWidth={2.5} />
+                    <text x={p.x} y={p.y} dy="0.36em" textAnchor="middle" fill="#fff" className="font-tg-display text-[11px] font-bold">
+                      {grade}
+                    </text>
+                    <text x={p.x} y={p.y - 13} textAnchor="middle" fill={GRADE[grade].dark} className="text-[9px] font-extrabold">
+                      {pct}
+                    </text>
+                  </g>
+                )
+              }
+              const text = `${grade}/${pct}`
+              const w = text.length * 7.5 + 12
               return (
                 <g key={p.i}>
-                  <circle cx={p.x} cy={p.y} r={r} fill={GRADE[grade].dark} stroke="#fff" strokeWidth={3} />
-                  <text x={p.x} y={p.y} dy="0.36em" textAnchor="middle" fill="#fff" className={`font-tg-display font-bold ${dense ? 'text-[11px]' : 'text-[14px]'}`}>
-                    {grade}
+                  <rect x={p.x - w / 2} y={p.y - 12} width={w} height={24} rx={12} fill={GRADE[grade].dark} stroke="#fff" strokeWidth={2.5} />
+                  <text x={p.x} y={p.y} dy="0.36em" textAnchor="middle" fill="#fff" className="font-tg-display text-[13px] font-bold">
+                    {text}
                   </text>
                 </g>
               )
@@ -288,7 +331,8 @@ function Chart({ line, mode, buckets }: { line: Line; mode: ProgressMode; bucket
 
           {buckets.map((b, i) => {
             // "Du, 8 dek" → the weekday above its date.
-            const [top, sub] = mode === 'week' ? b.label.split(', ') : [b.label, undefined]
+            // The month is in the title: a week of it needs only its days ("16–22", not "16–22 noy").
+            const [top, sub] = mode === 'week' ? b.label.split(', ') : [mode === 'month' ? b.label.replace(/\s\S+$/, '') : b.label, undefined]
             return (
               <text key={b.key} x={cx(i)} y={bottom + 18} textAnchor="middle" className="fill-tg-muted text-[11px] font-bold">
                 {top}
